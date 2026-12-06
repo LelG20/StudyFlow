@@ -54,9 +54,10 @@ The code must visibly demonstrate each of these (a procedural app fails):
 - Every OOP concept above should map to a specific, nameable place in the code, so it's easy to point to in the presentation and Q&A.
 - Keep the UML diagram in sync with the code.
 
-## Open decisions (not settled yet)
+## Decisions
 
-- Interface: CLI vs GUI (e.g. Tkinter).
-- Storage: JSON file, SQLite, or in-memory only.
-- How "notifications" work (in-app reminders on launch vs OS notifications).
-- Test framework (`unittest` vs `pytest`).
+- **Interface: web app on Vercel, built with Flask + Jinja templates.** Pages are rendered by Python on the server, with little or no JavaScript, so nearly all the code (and so the marks) is Python OOP.
+- **Storage: an abstract `Storage` class with two subclasses.** `JsonStorage` saves to a local file (for development, the live demo and tests). `PostgresStorage` saves to a Neon Postgres database (for Vercel, whose filesystem doesn't keep files between requests). Both just load and save the whole app state as one JSON document, so there is almost no SQL to defend. The app picks one by checking whether `DATABASE_URL` is set. This also gives a clean example of abstraction and polymorphism.
+- **Notifications: in-app.** The dashboard shows overdue items, items due soon and checkpoint prompts, worked out each time the page loads. No email or push notifications.
+- **Tests: `unittest`** (standard library, nothing to install). Test classes inherit from `TestCase`, which is OOP too.
+- **Single user, no login.** Anyone with the Vercel URL can see and edit the data, which is fine for a class demo.
