@@ -60,6 +60,17 @@ class WebAppTests(unittest.TestCase):
         self.assertIn("BIT223 class", page)
         self.assertIn("Study: Essay", page)
 
+    def test_dashboard_shows_reminders(self):
+        course_url = self.add_course()
+        tomorrow = (date.today() + timedelta(days=1)).isoformat()
+        self.client.post(course_url + "/assessments", data={
+            "kind": "Quiz", "title": "Quiz 3", "due_date": tomorrow,
+            "weight": "10", "estimated_hours": "1"})
+        page = self.client.get("/").get_data(as_text=True)
+        self.assertIn("BIT223 Quiz 3 is due tomorrow.", page)
+        self.assertIn("Study for BIT223 Quiz 3 today", page)
+        self.assertIn("0 of 1 assessments done", page)
+
     def test_unknown_course_is_404(self):
         self.assertEqual(self.client.get("/courses/nope").status_code, 404)
 

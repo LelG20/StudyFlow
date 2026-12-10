@@ -1,5 +1,27 @@
 {% extends "base.html" %}
 {% block content %}
+{% set reminders = dashboard.reminders() %}
+{% set work = planner.all_assessments() %}
+<h2>Reminders</h2>
+{% if reminders or dashboard.warnings %}
+<ul class="reminders">
+  {% for reminder in reminders %}
+  <li class="{{ reminder.level }}">
+    <a href="{{ url_for('course_page', course_id=reminder.course.id) }}">{{ reminder.message() }}</a>
+  </li>
+  {% endfor %}
+  {% for message in dashboard.warnings %}
+  <li class="soon">⚠ <a href="{{ url_for('schedule_page') }}">{{ message }}</a></li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="muted">Nothing needs your attention right now.</p>
+{% endif %}
+{% if work %}
+<p class="muted">{{ work|selectattr("completed")|list|length }} of {{ work|length }} assessments done ·
+  {{ "%g"|format(planner.remaining_hours()) }} hours of work left</p>
+{% endif %}
+
 <h2>Courses</h2>
 {% if planner.courses %}
 <table>

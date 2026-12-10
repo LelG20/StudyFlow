@@ -30,6 +30,13 @@ class Planner:
     def remove_course(self, course_id):
         self._courses.remove(self.get_course(course_id))
 
+    def all_assessments(self):
+        return [a for course in self._courses for a in course.assessments]
+
+    def remaining_hours(self):
+        # Each Course already knows its own remaining hours; the Planner just adds them up.
+        return sum(course.remaining_hours() for course in self._courses)
+
     # ---- Weekly timetable ----
 
     @property

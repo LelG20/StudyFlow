@@ -166,11 +166,12 @@ class Scheduler:
         today = today or date.today()
         blocks = []
         warnings = []
-        work = [a for course in self._planner.courses for a in course.assessments
+        work = [a for a in self._planner.all_assessments()
                 if not a.completed and a.due_date >= today]
         # shortcut: plans the full estimate from today and ignores hours already studied; add a "hours done" field if users want that.
         for assessment in sorted(work, key=lambda a: a.due_date):
             remaining = round(assessment.estimated_hours * 60)
+            # shortcut: today counts from day_start even late in the day; pass the current time in if sessions in the past become confusing.
             day = today
             while remaining > 0 and day < assessment.due_date:
                 gap = self._longest_free_gap(day, blocks)

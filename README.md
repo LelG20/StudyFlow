@@ -28,6 +28,7 @@ python -m unittest -v
 | `studyflow/course.py` | `Course`, which owns its assessments and works out the weighted grade |
 | `studyflow/planner.py` | `Planner`, the top-level object holding all courses and the weekly timetable |
 | `studyflow/schedule.py` | `TimeSlot` (abstract) → `WeeklySlot` → `ClassSession`, `Commitment`; `StudyBlock`; and the `Scheduler` that builds the study plan |
+| `studyflow/reminders.py` | `Reminder` (abstract) → `OverdueReminder`, `DueSoonReminder`, `StudyReminder`; and the `Dashboard` that collects them |
 | `studyflow/storage.py` | `Storage` (abstract) and `JsonStorage` |
 | `studyflow/validation.py` | Shared input checks |
 | `studyflow/errors.py` | Custom exceptions |

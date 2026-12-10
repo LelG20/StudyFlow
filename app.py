@@ -10,6 +10,7 @@ from flask import Flask, abort, flash, redirect, render_template, request, url_f
 from studyflow.assessments import ASSESSMENT_KINDS
 from studyflow.course import Course
 from studyflow.errors import NotFoundError, StudyFlowError
+from studyflow.reminders import Dashboard
 from studyflow.schedule import DAY_NAMES, WEEKLY_SLOT_KINDS, Scheduler
 from studyflow.storage import JsonStorage
 
@@ -36,7 +37,8 @@ def user_error(error):
 
 @app.get("/")
 def index():
-    return render_template("index.html", planner=get_storage().load())
+    planner = get_storage().load()
+    return render_template("index.html", planner=planner, dashboard=Dashboard(planner))
 
 
 @app.post("/courses")

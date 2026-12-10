@@ -1,0 +1,84 @@
+import unittest
+from datetime import date
+
+from studyflow.assessments import Assignment, Exam, Quiz
+from studyflow.course import Course
+from studyflow.planner import Planner
+from studyflow.reminders import (Dashboard, DueSoonReminder, OverdueReminder,
+                                 StudyReminder)
+from studyflow.schedule import Commitment
+
+MONDAY = date(2026, 12, 14)
+
+
+class DashboardTests(unittest.TestCase):
+    def setUp(self):
+        self.planner = Planner()
+        self.course = self.planner.add_course(Course("BIT223", "OOP I"))
+
+    def reminders(self):
+        return Dashboard(self.planner, today=MONDAY).reminders()
+
+    def test_nothing_to_remind(self):
+        self.assertEqual(self.reminders(), [])
+
+    def test_overdue_until_marked_done(self):
+        essay = Assignment("Essay", "2026-12-11", 20, 5)
+        self.course.add_assessments(essay)
+        [reminder] = self.reminders()
+        self.assertIsInstance(reminder, OverdueReminder)
+        self.assertEqual(reminder.message(MONDAY),
+                         "BIT223 Essay is overdue by 3 days. Mark it done once you've handed it in.")
+        essay.mark_completed()
+        self.assertEqual(self.reminders(), [])
+
+    def test_due_soon_wording(self):
+        cases = [("2026-12-14", "BIT223 Quiz is due today."),
+                 ("2026-12-15", "BIT223 Quiz is due tomorrow.")]
+        for due, expected in cases:
+            with self.subTest(due=due):
+                reminder = DueSoonReminder(Quiz("Quiz", due, 5, 1), self.course)
+                self.assertEqual(reminder.message(MONDAY), expected)
+        exam = DueSoonReminder(Exam("Final", "2026-12-18", 50, 1), self.course)
+        self.assertEqual(exam.message(MONDAY), "BIT223 Final is due in 4 days (Fri 18 Dec).")
+
+    def test_due_soon_window_depends_on_kind(self):
+        # Both due in 5 days: only the Exam (7-day window) gets a reminder.
+        self.course.add_assessments(Exam("Final", "2026-12-19", 50, 0),
+                                    Assignment("Essay", "2026-12-19", 20, 0))
+        self.assertEqual([r.assessment.title for r in self.reminders()], ["Final"])
+
+    def test_todays_study_session_is_a_checkpoint(self):
+        self.planner.add_slot(Commitment(0, "08:00", "18:00", "Work"))
+        self.course.add_assessments(Assignment("Essay", "2026-12-30", 20, 2))
+        [reminder] = self.reminders()  # due in 16 days: not "due soon" yet
+        self.assertIsInstance(reminder, StudyReminder)
+        self.assertEqual(reminder.message(MONDAY),
+                         "Study for BIT223 Essay today, 18:00–20:00.")
+
+    def test_order_is_overdue_then_due_soon_then_study(self):
+        self.course.add_assessments(Assignment("Later", "2026-12-30", 10, 1),
+                                    Quiz("Tomorrow", "2026-12-15", 10, 1),
+                                    Assignment("Late", "2026-12-10", 10, 1))
+        kinds = [type(r).__name__ for r in self.reminders()]
+        self.assertEqual(kinds, ["OverdueReminder", "DueSoonReminder",
+                                 "StudyReminder", "StudyReminder"])
+
+    def test_workload_warnings_come_from_scheduler(self):
+        self.course.add_assessments(Exam("Midterm", "2026-12-15", 30, 10))
+        dashboard = Dashboard(self.planner, today=MONDAY)
+        self.assertEqual(len(dashboard.warnings), 1)
+        self.assertIn("Midterm", dashboard.warnings[0])
+
+    def test_planner_totals(self):
+        done = Assignment("Done", "2026-12-20", 20, 4)
+        done.mark_completed()
+        self.course.add_assessments(done, Assignment("Open", "2026-12-20", 20, 6))
+        other = self.planner.add_course(Course("BIT210", "Databases"))
+        other.add_assessments(Exam("Final", "2026-12-20", 50, 3))
+        self.assertEqual(len(self.planner.all_assessments()), 3)
+        self.assertEqual(self.planner.remaining_hours(), 9)
+
+
+if __name__ == "__main__":
+    unittest.main()
