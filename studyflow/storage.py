@@ -5,6 +5,9 @@ import os
 from abc import ABC, abstractmethod
 from pathlib import Path
 
+import psycopg
+from psycopg.types.json import Jsonb
+
 from .errors import StorageError
 from .planner import Planner
 
@@ -61,3 +64,39 @@ class JsonStorage(Storage):
         temp_path = self._path.with_suffix(".tmp")
         temp_path.write_text(json.dumps(planner.to_dict(), indent=2), encoding="utf-8")
         os.replace(temp_path, self._path)
+
+
+class PostgresStorage(Storage):
+    """Saves to a Postgres database. Used on Vercel, where files written to
+    disk are lost between requests.
+
+    The whole Planner is stored as one JSON document in a one-row table, the
+    same shape JsonStorage writes to a file, so there is very little SQL.
+    """
+
+    def __init__(self, url):
+        self._url = url
+
+    def _connect(self):
+        connection = psycopg.connect(self._url)
+        connection.execute(
+            "CREATE TABLE IF NOT EXISTS studyflow (id INT PRIMARY KEY, data JSONB NOT NULL)")
+        return connection
+
+    def load(self):
+        with self._connect() as connection:
+            row = connection.execute("SELECT data FROM studyflow WHERE id = 1").fetchone()
+        if row is None:
+            return Planner()
+        try:
+            return Planner.from_dict(row[0])
+        except (ValueError, KeyError) as error:
+            raise StorageError(f"Could not read saved data: {error}") from error
+
+    def save(self, planner):
+        # shortcut: two saves at the same moment can overwrite each other; fine for one user, lock the row if several people share the data.
+        with self._connect() as connection:  # commits when the block ends without an error
+            connection.execute(
+                "INSERT INTO studyflow (id, data) VALUES (1, %s) "
+                "ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data",
+                [Jsonb(planner.to_dict())])

@@ -12,7 +12,7 @@ from studyflow.course import Course
 from studyflow.errors import NotFoundError, StudyFlowError
 from studyflow.reminders import Dashboard
 from studyflow.schedule import DAY_NAMES, WEEKLY_SLOT_KINDS, Scheduler
-from studyflow.storage import JsonStorage
+from studyflow.storage import JsonStorage, PostgresStorage
 
 app = Flask(__name__)
 # shortcut: fixed fallback key only signs flash messages; set SECRET_KEY if login is ever added.
@@ -20,6 +20,10 @@ app.secret_key = os.environ.get("SECRET_KEY", "studyflow-dev")
 
 
 def get_storage():
+    """Postgres when DATABASE_URL is set (on Vercel), otherwise a local JSON file.
+    The routes don't care which: both are a Storage with the same methods."""
+    if os.environ.get("DATABASE_URL"):
+        return PostgresStorage(os.environ["DATABASE_URL"])
     return JsonStorage(os.environ.get("STUDYFLOW_DATA", "data/studyflow.json"))
 
 
