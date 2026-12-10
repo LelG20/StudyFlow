@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Courses</h2>
+{% if planner.courses %}
+<table>
+  <tr><th>Course</th><th>Current grade</th><th>Graded so far</th><th>Hours of work left</th><th></th></tr>
+  {% for course in planner.courses %}
+  {% set grade = course.current_grade() %}
+  <tr>
+    <td><a href="{{ url_for('course_page', course_id=course.id) }}">{{ course }}</a></td>
+    <td>{{ "%.1f%%"|format(grade) if grade is not none else "—" }}</td>
+    <td>{{ "%g"|format(course.graded_weight()) }}% of {{ "%g"|format(course.total_weight()) }}%</td>
+    <td>{{ "%g"|format(course.remaining_hours()) }}</td>
+    <td>
+      <form class="inline" method="post" action="{{ url_for('delete_course', course_id=course.id) }}"
+            onsubmit="return confirm('Delete this course and all its assessments?')">
+        <button>Delete</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">No courses yet. Add your first one below.</p>
+{% endif %}
+
+<h3>Add a course</h3>
+<form class="card" method="post" action="{{ url_for('add_course') }}">
+  <label>Code <input name="code" placeholder="BIT223" required></label>
+  <label>Name <input name="name" placeholder="Object Oriented Programming I" required></label>
+  <button>Add course</button>
+</form>
+{% endblock %}

@@ -1,0 +1,112 @@
+"""A course and the graded work inside it."""
+
+import uuid
+
+from .assessments import Assessment
+from .errors import NotFoundError, ValidationError
+from .validation import require_text
+
+
+class Course:
+    """A course such as "BIT223 Object Oriented Programming I".
+
+    Composition: a Course owns its Assessments. They are created for this
+    course, stored in its private list, and deleted along with it.
+    """
+
+    def __init__(self, code, name, course_id=None):
+        self.code = code
+        self.name = name
+        self._id = course_id or uuid.uuid4().hex[:8]
+        self._assessments = []
+
+    @property
+    def id(self):
+        return self._id
+
+    @property
+    def code(self):
+        return self._code
+
+    @code.setter
+    def code(self, value):
+        self._code = require_text(value, "Course code").upper()
+
+    @property
+    def name(self):
+        return self._name
+
+    @name.setter
+    def name(self, value):
+        self._name = require_text(value, "Course name")
+
+    @property
+    def assessments(self):
+        # A copy, so outside code can't add to the list without the weight check.
+        return list(self._assessments)
+
+    def add_assessments(self, *assessments):
+        """Variable-length arguments: add one assessment or several at once.
+
+        All or nothing: if the new total weight would pass 100%, none are added.
+        """
+        new_total = self.total_weight() + sum(a.weight for a in assessments)
+        if new_total > 100:
+            raise ValidationError(
+                f"{self._code} would add up to {new_total:g}%; the limit is 100%.")
+        self._assessments.extend(assessments)
+
+    def get_assessment(self, assessment_id):
+        for assessment in self._assessments:
+            if assessment.id == assessment_id:
+                return assessment
+        raise NotFoundError(f"No assessment with id {assessment_id} in {self._code}.")
+
+    def remove_assessment(self, assessment_id):
+        self._assessments.remove(self.get_assessment(assessment_id))
+
+    # ---- Grade calculations ----
+
+    def total_weight(self):
+        return sum(a.weight for a in self._assessments)
+
+    def graded_weight(self):
+        return sum(a.weight for a in self._assessments if a.is_graded)
+
+    def current_grade(self):
+        """Weighted average of the graded work so far, in percent.
+
+        Example: 80% on a 20% assignment and 60% on a 30% exam gives
+        (80*20 + 60*30) / (20 + 30) = 68%. None if nothing is graded yet.
+        """
+        graded = [a for a in self._assessments if a.is_graded]
+        if not graded:
+            return None
+        points = sum(a.score * a.weight for a in graded)
+        return points / self.graded_weight()
+
+    def remaining_hours(self):
+        return sum(a.estimated_hours for a in self._assessments if not a.completed)
+
+    # ---- Saving and loading ----
+
+    def to_dict(self):
+        return {
+            "id": self._id,
+            "code": self._code,
+            "name": self._name,
+            "assessments": [a.to_dict() for a in self._assessments],
+        }
+
+    @classmethod
+    def from_dict(cls, data):
+        """Alternative constructor: build a Course from saved data."""
+        course = cls(data["code"], data["name"], course_id=data["id"])
+        course.add_assessments(*(Assessment.from_dict(a) for a in data["assessments"]))
+        return course
+
+    def __str__(self):
+        return f"{self._code} {self._name}"
+
+    def __repr__(self):
+        return f"Course(id={self._id!r}, code={self._code!r})"

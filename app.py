@@ -1,0 +1,93 @@
+"""StudyFlow web app. Routes stay thin: read the form, call the model, save.
+
+Run locally:  flask --app app run --debug
+"""
+
+import os
+
+from flask import Flask, abort, flash, redirect, render_template, request, url_for
+
+from studyflow.assessments import ASSESSMENT_KINDS
+from studyflow.course import Course
+from studyflow.errors import NotFoundError, StudyFlowError
+from studyflow.storage import JsonStorage
+
+app = Flask(__name__)
+# shortcut: fixed fallback key only signs flash messages; set SECRET_KEY if login is ever added.
+app.secret_key = os.environ.get("SECRET_KEY", "studyflow-dev")
+
+
+def get_storage():
+    return JsonStorage(os.environ.get("STUDYFLOW_DATA", "data/studyflow.json"))
+
+
+@app.errorhandler(NotFoundError)
+def not_found(error):
+    return render_template("error.html", message=str(error)), 404
+
+
+@app.errorhandler(StudyFlowError)
+def user_error(error):
+    # Bad input: show the message and send the user back to the page they were on.
+    flash(str(error), "error")
+    return redirect(request.referrer or url_for("index"))
+
+
+@app.get("/")
+def index():
+    return render_template("index.html", planner=get_storage().load())
+
+
+@app.post("/courses")
+def add_course():
+    with get_storage() as planner:
+        course = planner.add_course(Course(request.form["code"], request.form["name"]))
+    return redirect(url_for("course_page", course_id=course.id))
+
+
+@app.post("/courses/<course_id>/delete")
+def delete_course(course_id):
+    with get_storage() as planner:
+        planner.remove_course(course_id)
+    return redirect(url_for("index"))
+
+
+@app.get("/courses/<course_id>")
+def course_page(course_id):
+    course = get_storage().load().get_course(course_id)
+    return render_template("course.html", course=course, kinds=ASSESSMENT_KINDS)
+
+
+@app.post("/courses/<course_id>/assessments")
+def add_assessment(course_id):
+    form = request.form
+    kind = ASSESSMENT_KINDS.get(form["kind"])
+    if kind is None:
+        abort(400)
+    with get_storage() as planner:
+        assessment = kind(form["title"], form["due_date"], form["weight"],
+                          form["estimated_hours"])
+        planner.get_course(course_id).add_assessments(assessment)
+    return redirect(url_for("course_page", course_id=course_id))
+
+
+@app.post("/courses/<course_id>/assessments/<assessment_id>/score")
+def record_score(course_id, assessment_id):
+    with get_storage() as planner:
+        assessment = planner.get_course(course_id).get_assessment(assessment_id)
+        assessment.record_score(request.form["score"], request.form.get("out_of") or 100)
+    return redirect(url_for("course_page", course_id=course_id))
+
+
+@app.post("/courses/<course_id>/assessments/<assessment_id>/complete")
+def complete_assessment(course_id, assessment_id):
+    with get_storage() as planner:
+        planner.get_course(course_id).get_assessment(assessment_id).mark_completed()
+    return redirect(url_for("course_page", course_id=course_id))
+
+
+@app.post("/courses/<course_id>/assessments/<assessment_id>/delete")
+def delete_assessment(course_id, assessment_id):
+    with get_storage() as planner:
+        planner.get_course(course_id).remove_assessment(assessment_id)
+    return redirect(url_for("course_page", course_id=course_id))

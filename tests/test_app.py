@@ -1,0 +1,54 @@
+import os
+import re
+import tempfile
+import unittest
+
+from app import app
+
+
+class WebAppTests(unittest.TestCase):
+    """Drives the real pages through Flask's test client, like a browser would."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        os.environ["STUDYFLOW_DATA"] = os.path.join(self.folder.name, "data.json")
+        self.client = app.test_client()
+
+    def tearDown(self):
+        del os.environ["STUDYFLOW_DATA"]
+        self.folder.cleanup()
+
+    def add_course(self):
+        response = self.client.post("/courses", data={"code": "BIT223", "name": "OOP I"})
+        return response.headers["Location"]  # e.g. /courses/ab12cd34
+
+    def test_grade_tracking_flow(self):
+        course_url = self.add_course()
+        self.client.post(course_url + "/assessments", data={
+            "kind": "Exam", "title": "Midterm", "due_date": "2026-12-22",
+            "weight": "30", "estimated_hours": "10"})
+        page = self.client.get(course_url).get_data(as_text=True)
+        self.assertIn("Midterm", page)
+        self.assertIn("nothing graded yet", page)
+
+        score_form = re.search(r'action="([^"]+/score)"', page).group(1)
+        self.client.post(score_form, data={"score": "45", "out_of": "50"})
+        page = self.client.get(course_url).get_data(as_text=True)
+        self.assertIn("90.0%", page)
+
+    def test_bad_input_shows_message_and_saves_nothing(self):
+        course_url = self.add_course()
+        response = self.client.post(course_url + "/assessments", data={
+            "kind": "Assignment", "title": "Essay", "due_date": "2026-12-20",
+            "weight": "150", "estimated_hours": "5"},
+            headers={"Referer": course_url}, follow_redirects=True)
+        page = response.get_data(as_text=True)
+        self.assertIn("Weight cannot be more than 100.", page)
+        self.assertIn("No assessments yet.", page)
+
+    def test_unknown_course_is_404(self):
+        self.assertEqual(self.client.get("/courses/nope").status_code, 404)
+
+
+if __name__ == "__main__":
+    unittest.main()
