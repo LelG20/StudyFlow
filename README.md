@@ -35,3 +35,14 @@ python -m unittest -v
 | `app.py` | Flask routes (web pages) |
 | `templates/` | HTML pages |
 | `tests/` | `unittest` tests |
+
+## Deployment
+
+Live at https://studyflow-one-ashen.vercel.app (Vercel project `studyflow`, personal account).
+
+- On Vercel the app saves to a Neon Postgres database (`PostgresStorage`), because Vercel doesn't keep files between requests. Locally, with no `DATABASE_URL`, it saves to a JSON file (`JsonStorage`).
+- Vercel settings: framework preset **Flask**; environment variables `DATABASE_URL` and `SECRET_KEY` (both sensitive, production only). Python version comes from `.python-version`.
+- Redeploy from this folder: `vercel deploy --prod`
+- The app's "today" is Nairobi time. Set `STUDYFLOW_TIMEZONE` (e.g. `Europe/London`) to change it.
+
+To run the Postgres tests locally, point `TEST_DATABASE_URL` at a throwaway database; without it they are skipped.
