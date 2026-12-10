@@ -1,8 +1,8 @@
 """Reminders shown on the dashboard, worked out fresh on every page load."""
 
 from abc import ABC, abstractmethod
-from datetime import date
 
+from . import clock
 from .schedule import Scheduler
 
 
@@ -80,10 +80,11 @@ class StudyReminder(Reminder):
 class Dashboard:
     """Collects today's reminders and workload warnings for the home page."""
 
-    def __init__(self, planner, today=None):
+    def __init__(self, planner, now=None):
         self._planner = planner
-        self._today = today or date.today()
-        self._blocks, self._warnings = Scheduler(planner).build(self._today)
+        now = now or clock.now()
+        self._today = now.date()
+        self._blocks, self._warnings = Scheduler(planner).build(now)
 
     @property
     def warnings(self):

@@ -2,8 +2,8 @@
 
 import uuid
 from abc import ABC, abstractmethod
-from datetime import date
 
+from . import clock
 from .errors import ValidationError
 from .validation import require_date, require_number, require_text
 
@@ -110,7 +110,7 @@ class Assessment(ABC):
         self._completed = True
 
     def days_until_due(self, today=None):
-        today = today or date.today()
+        today = today or clock.today()
         return (self._due_date - today).days
 
     def is_overdue(self, today=None):

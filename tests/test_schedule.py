@@ -1,5 +1,5 @@
 import unittest
-from datetime import date, time
+from datetime import date, datetime, time
 
 from studyflow.assessments import Assignment, Exam
 from studyflow.course import Course
@@ -8,6 +8,7 @@ from studyflow.planner import Planner
 from studyflow.schedule import ClassSession, Commitment, Scheduler, StudyBlock
 
 MONDAY = date(2026, 12, 14)
+MONDAY_7AM = datetime(2026, 12, 14, 7, 0)
 
 
 class TimeSlotTests(unittest.TestCase):
@@ -68,7 +69,7 @@ class SchedulerTests(unittest.TestCase):
         self.course = self.planner.add_course(Course("BIT223", "OOP I"))
 
     def plan(self):
-        return Scheduler(self.planner).build(today=MONDAY)
+        return Scheduler(self.planner).build(now=MONDAY_7AM)
 
     def test_study_avoids_classes(self):
         self.planner.add_slot(ClassSession(0, "08:00", "10:00", "BIT223"))
@@ -115,6 +116,17 @@ class SchedulerTests(unittest.TestCase):
         blocks, _ = self.plan()
         self.assertEqual((blocks[0].date, blocks[0].start, blocks[0].end),
                          (MONDAY, time(18), time(21)))
+
+    def test_nothing_planned_before_now(self):
+        self.course.add_assessments(Assignment("Essay", "2026-12-20", 20, 1))
+        blocks, _ = Scheduler(self.planner).build(now=datetime(2026, 12, 14, 14, 7))
+        self.assertEqual((blocks[0].date, blocks[0].start), (MONDAY, time(14, 15)))
+
+    def test_late_evening_moves_study_to_tomorrow(self):
+        # At 20:45 only 15 minutes are left before 21:00, under the 30-minute minimum.
+        self.course.add_assessments(Assignment("Essay", "2026-12-20", 20, 1))
+        blocks, _ = Scheduler(self.planner).build(now=datetime(2026, 12, 14, 20, 45))
+        self.assertEqual((blocks[0].date, blocks[0].start), (date(2026, 12, 15), time(8)))
 
     def test_gaps_under_30_minutes_are_skipped(self):
         # Monday's only gap is 08:00-08:20, too short, so study starts Tuesday.

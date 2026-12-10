@@ -1,9 +1,11 @@
 """Weekly timetable and the study plan built around it."""
 
+import math
 import uuid
 from abc import ABC, abstractmethod
-from datetime import date, time, timedelta
+from datetime import time, timedelta
 
+from . import clock
 from .errors import ValidationError
 from .validation import require_number, require_text, require_time
 
@@ -148,6 +150,7 @@ class Scheduler:
     2. Study happens between day_start and day_end, outside classes and commitments.
     3. Each assessment gets at most one session a day, of up to daily_limit_hours,
        so work is spread out. It must be finished the day before it is due.
+       Today, nothing is planned before the current time (rounded up to 15 minutes).
     4. Each session goes in the day's longest free gap; gaps under 30 minutes are skipped.
     Whatever doesn't fit becomes a warning.
     """
@@ -161,9 +164,15 @@ class Scheduler:
         self._day_end = _minutes(day_end)
         self._daily_limit = round(daily_limit_hours * 60)
 
-    def build(self, today=None):
-        """Return (study blocks sorted by time, list of warning messages)."""
-        today = today or date.today()
+    def build(self, now=None):
+        """Return (study blocks sorted by time, list of warning messages).
+
+        `now` is a datetime; it defaults to the current local time.
+        """
+        now = now or clock.now()
+        today = now.date()
+        # 14:07 -> 14:15: the earliest a session can start today.
+        start_today = math.ceil((now.hour * 60 + now.minute) / 15) * 15
         blocks = []
         warnings = []
         work = [a for a in self._planner.all_assessments()
@@ -171,10 +180,10 @@ class Scheduler:
         # shortcut: plans the full estimate from today and ignores hours already studied; add a "hours done" field if users want that.
         for assessment in sorted(work, key=lambda a: a.due_date):
             remaining = round(assessment.estimated_hours * 60)
-            # shortcut: today counts from day_start even late in the day; pass the current time in if sessions in the past become confusing.
             day = today
             while remaining > 0 and day < assessment.due_date:
-                gap = self._longest_free_gap(day, blocks)
+                not_before = start_today if day == today else 0
+                gap = self._longest_free_gap(day, blocks, not_before)
                 if gap:
                     start, end = gap
                     length = min(remaining, self._daily_limit, end - start)
@@ -190,13 +199,14 @@ class Scheduler:
         blocks.sort(key=lambda b: (b.date, b.start))
         return blocks, warnings
 
-    def _longest_free_gap(self, day, blocks):
-        """Longest free (start, end) in minutes on `day`, or None if every gap
-        is under 30 minutes. A tie goes to the earlier gap."""
+    def _longest_free_gap(self, day, blocks, not_before=0):
+        """Longest free (start, end) in minutes on `day`, starting no earlier than
+        `not_before`, or None if every gap is under 30 minutes. A tie goes to the
+        earlier gap."""
         busy = [s for s in self._planner.slots if s.day == day.weekday()]
         busy += [b for b in blocks if b.date == day]
         gaps = []
-        cursor = self._day_start
+        cursor = max(self._day_start, not_before)
         for slot in sorted(busy, key=lambda s: s.start):
             gaps.append((cursor, min(_minutes(slot.start), self._day_end)))
             cursor = max(cursor, _minutes(slot.end))

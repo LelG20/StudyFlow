@@ -1,5 +1,5 @@
 import unittest
-from datetime import date
+from datetime import date, datetime
 
 from studyflow.assessments import Assignment, Exam, Quiz
 from studyflow.course import Course
@@ -9,6 +9,7 @@ from studyflow.reminders import (Dashboard, DueSoonReminder, OverdueReminder,
 from studyflow.schedule import Commitment
 
 MONDAY = date(2026, 12, 14)
+MONDAY_7AM = datetime(2026, 12, 14, 7, 0)
 
 
 class DashboardTests(unittest.TestCase):
@@ -17,7 +18,7 @@ class DashboardTests(unittest.TestCase):
         self.course = self.planner.add_course(Course("BIT223", "OOP I"))
 
     def reminders(self):
-        return Dashboard(self.planner, today=MONDAY).reminders()
+        return Dashboard(self.planner, now=MONDAY_7AM).reminders()
 
     def test_nothing_to_remind(self):
         self.assertEqual(self.reminders(), [])
@@ -66,7 +67,7 @@ class DashboardTests(unittest.TestCase):
 
     def test_workload_warnings_come_from_scheduler(self):
         self.course.add_assessments(Exam("Midterm", "2026-12-15", 30, 10))
-        dashboard = Dashboard(self.planner, today=MONDAY)
+        dashboard = Dashboard(self.planner, now=MONDAY_7AM)
         self.assertEqual(len(dashboard.warnings), 1)
         self.assertIn("Midterm", dashboard.warnings[0])
 

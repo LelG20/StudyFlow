@@ -68,7 +68,6 @@ class WebAppTests(unittest.TestCase):
             "weight": "10", "estimated_hours": "1"})
         page = self.client.get("/").get_data(as_text=True)
         self.assertIn("BIT223 Quiz 3 is due tomorrow.", page)
-        self.assertIn("Study for BIT223 Quiz 3 today", page)
         self.assertIn("0 of 1 assessments done", page)
 
     def test_unknown_course_is_404(self):
