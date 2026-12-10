@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Study schedule · StudyFlow{% endblock %}
+{% block content %}
+<h2>Study plan</h2>
+<p class="muted">Built from your unfinished work, earliest deadline first, in the free time
+around your timetable. Each piece of work gets at most one session a day and is planned
+to finish the day before it's due.</p>
+
+{% for message in warnings %}
+  <p class="warning">⚠ {{ message }}</p>
+{% endfor %}
+
+{% if blocks %}
+<table>
+  <tr><th>Date</th><th>Time</th><th>What</th><th>Due</th></tr>
+  {% for day, day_blocks in blocks|groupby("date") %}
+    {% for block in day_blocks %}
+    <tr>
+      <td>{% if loop.first %}{{ day.strftime("%a %d %b") }}{% endif %}</td>
+      <td>{{ block.start.strftime("%H:%M") }}–{{ block.end.strftime("%H:%M") }}</td>
+      <td>{{ block.label() }} <span class="muted">{{ block.assessment.kind }}</span></td>
+      <td>{{ block.assessment.due_date.strftime("%a %d %b") }}</td>
+    </tr>
+    {% endfor %}
+  {% endfor %}
+</table>
+{% elif not warnings %}
+<p class="muted">Nothing to plan: add unfinished assessments to your courses.</p>
+{% endif %}
+
+<h2>Weekly timetable</h2>
+<p class="muted">Classes and other regular commitments. Study is never planned over these.</p>
+{% if planner.slots %}
+<table>
+  <tr><th>Day</th><th>Time</th><th>What</th><th></th></tr>
+  {% for slot in planner.slots %}
+  <tr>
+    <td>{{ slot.day_name }}</td>
+    <td>{{ slot.start.strftime("%H:%M") }}–{{ slot.end.strftime("%H:%M") }}</td>
+    <td>{{ slot.label() }}</td>
+    <td>
+      <form class="inline" method="post" action="{{ url_for('delete_slot', slot_id=slot.id) }}">
+        <button>Delete</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">No classes or commitments yet.</p>
+{% endif %}
+
+<h3>Add to timetable</h3>
+<form class="card" method="post" action="{{ url_for('add_slot') }}">
+  <label>Type
+    <select name="kind">
+      <option value="ClassSession">Class</option>
+      <option value="Commitment">Other commitment</option>
+    </select>
+  </label>
+  <label>Course code or description <input name="name" placeholder="BIT223 or Part-time job" required></label>
+  <label>Day
+    <select name="day">{% for name in days %}<option value="{{ loop.index0 }}">{{ name }}</option>{% endfor %}</select>
+  </label>
+  <label>Start <input type="time" name="start" required></label>
+  <label>End <input type="time" name="end" required></label>
+  <button>Add</button>
+</form>
+{% endblock %}

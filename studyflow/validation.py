@@ -4,7 +4,7 @@ Every function takes raw input (often a string from a web form) and either
 returns a clean value or raises ValidationError with a message for the user.
 """
 
-from datetime import date
+from datetime import date, time
 
 from .errors import ValidationError
 
@@ -35,3 +35,12 @@ def require_date(value, field):
         return date.fromisoformat(str(value))
     except ValueError:
         raise ValidationError(f"{field} must be a date like 2026-12-31.") from None
+
+
+def require_time(value, field):
+    if isinstance(value, time):
+        return value
+    try:
+        return time.fromisoformat(str(value))
+    except ValueError:
+        raise ValidationError(f"{field} must be a time like 14:30.") from None

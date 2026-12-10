@@ -2,6 +2,7 @@ import os
 import re
 import tempfile
 import unittest
+from datetime import date, timedelta
 
 from app import app
 
@@ -45,6 +46,19 @@ class WebAppTests(unittest.TestCase):
         page = response.get_data(as_text=True)
         self.assertIn("Weight cannot be more than 100.", page)
         self.assertIn("No assessments yet.", page)
+
+    def test_schedule_flow(self):
+        self.client.post("/schedule/slots", data={
+            "kind": "ClassSession", "name": "BIT223", "day": "0",
+            "start": "09:00", "end": "11:00"})
+        course_url = self.add_course()
+        due = (date.today() + timedelta(days=3)).isoformat()
+        self.client.post(course_url + "/assessments", data={
+            "kind": "Assignment", "title": "Essay", "due_date": due,
+            "weight": "20", "estimated_hours": "4"})
+        page = self.client.get("/schedule").get_data(as_text=True)
+        self.assertIn("BIT223 class", page)
+        self.assertIn("Study: Essay", page)
 
     def test_unknown_course_is_404(self):
         self.assertEqual(self.client.get("/courses/nope").status_code, 404)

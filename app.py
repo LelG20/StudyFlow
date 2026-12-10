@@ -10,6 +10,7 @@ from flask import Flask, abort, flash, redirect, render_template, request, url_f
 from studyflow.assessments import ASSESSMENT_KINDS
 from studyflow.course import Course
 from studyflow.errors import NotFoundError, StudyFlowError
+from studyflow.schedule import DAY_NAMES, WEEKLY_SLOT_KINDS, Scheduler
 from studyflow.storage import JsonStorage
 
 app = Flask(__name__)
@@ -91,3 +92,29 @@ def delete_assessment(course_id, assessment_id):
     with get_storage() as planner:
         planner.get_course(course_id).remove_assessment(assessment_id)
     return redirect(url_for("course_page", course_id=course_id))
+
+
+@app.get("/schedule")
+def schedule_page():
+    planner = get_storage().load()
+    blocks, warnings = Scheduler(planner).build()
+    return render_template("schedule.html", planner=planner, blocks=blocks,
+                           warnings=warnings, days=DAY_NAMES)
+
+
+@app.post("/schedule/slots")
+def add_slot():
+    form = request.form
+    kind = WEEKLY_SLOT_KINDS.get(form["kind"])
+    if kind is None:
+        abort(400)
+    with get_storage() as planner:
+        planner.add_slot(kind(form["day"], form["start"], form["end"], form["name"]))
+    return redirect(url_for("schedule_page"))
+
+
+@app.post("/schedule/slots/<slot_id>/delete")
+def delete_slot(slot_id):
+    with get_storage() as planner:
+        planner.remove_slot(slot_id)
+    return redirect(url_for("schedule_page"))

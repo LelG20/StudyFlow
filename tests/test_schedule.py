@@ -1,0 +1,128 @@
+import unittest
+from datetime import date, time
+
+from studyflow.assessments import Assignment, Exam
+from studyflow.course import Course
+from studyflow.errors import ValidationError
+from studyflow.planner import Planner
+from studyflow.schedule import ClassSession, Commitment, Scheduler, StudyBlock
+
+MONDAY = date(2026, 12, 14)
+
+
+class TimeSlotTests(unittest.TestCase):
+    def test_invalid_slots_are_rejected(self):
+        bad_inputs = [
+            (0, "10:00", "09:00", "BIT223"),  # ends before it starts
+            (7, "09:00", "10:00", "BIT223"),  # no day 7
+            (0, "25:00", "26:00", "BIT223"),  # not a time
+            (0, "09:00", "10:00", " "),       # empty name
+        ]
+        for args in bad_inputs:
+            with self.subTest(args=args), self.assertRaises(ValidationError):
+                ClassSession(*args)
+
+    def test_overlaps(self):
+        lecture = ClassSession(0, "09:00", "11:00", "BIT223")
+        self.assertTrue(lecture.overlaps(Commitment(0, "10:00", "12:00", "Work")))
+        self.assertFalse(lecture.overlaps(Commitment(0, "11:00", "12:00", "Work")))  # back to back
+        self.assertFalse(lecture.overlaps(Commitment(1, "09:00", "11:00", "Work")))  # other day
+
+    def test_each_kind_labels_itself(self):
+        essay = Assignment("Essay", "2026-12-20", 20, 5)
+        slots = [ClassSession(0, "09:00", "10:00", "BIT223"),
+                 Commitment(0, "10:00", "11:00", "Part-time job"),
+                 StudyBlock(MONDAY, time(11), time(12), essay)]
+        self.assertEqual([s.label() for s in slots],
+                         ["BIT223 class", "Part-time job", "Study: Essay"])
+
+    def test_study_block_takes_weekday_from_date(self):
+        block = StudyBlock(MONDAY, time(9), time(10, 30), Assignment("Essay", "2026-12-20", 20, 5))
+        self.assertEqual(block.day_name, "Monday")
+        self.assertEqual(block.duration_hours, 1.5)
+
+
+class PlannerTimetableTests(unittest.TestCase):
+    def test_clashing_slot_is_rejected(self):
+        planner = Planner()
+        planner.add_slot(ClassSession(0, "09:00", "11:00", "BIT223"))
+        with self.assertRaises(ValidationError):
+            planner.add_slot(Commitment(0, "10:30", "12:00", "Work"))
+        self.assertEqual(len(planner.slots), 1)
+
+    def test_round_trip_keeps_slots(self):
+        planner = Planner()
+        planner.add_slot(ClassSession(0, "09:00", "11:00", "BIT223"))
+        planner.add_slot(Commitment(5, "14:00", "18:00", "Work"))
+        copy = Planner.from_dict(planner.to_dict())
+        self.assertEqual(copy.to_dict(), planner.to_dict())
+        self.assertIsInstance(copy.slots[0], ClassSession)
+
+    def test_data_saved_before_timetable_existed_still_loads(self):
+        self.assertEqual(Planner.from_dict({"courses": []}).slots, [])
+
+
+class SchedulerTests(unittest.TestCase):
+    def setUp(self):
+        self.planner = Planner()
+        self.course = self.planner.add_course(Course("BIT223", "OOP I"))
+
+    def plan(self):
+        return Scheduler(self.planner).build(today=MONDAY)
+
+    def test_study_avoids_classes(self):
+        self.planner.add_slot(ClassSession(0, "08:00", "10:00", "BIT223"))
+        self.course.add_assessments(Assignment("Essay", "2026-12-16", 20, 2))
+        blocks, _ = self.plan()
+        self.assertEqual((blocks[0].date, blocks[0].start, blocks[0].end),
+                         (MONDAY, time(10), time(12)))
+
+    def test_work_is_spread_and_done_the_day_before(self):
+        # 7 hours, due Thursday: 3h Mon, 3h Tue, 1h Wed.
+        self.course.add_assessments(Assignment("Essay", "2026-12-17", 20, 7))
+        blocks, warnings = self.plan()
+        self.assertEqual([(b.date.day, b.duration_hours) for b in blocks],
+                         [(14, 3), (15, 3), (16, 1)])
+        self.assertEqual(warnings, [])
+
+    def test_warns_when_work_does_not_fit(self):
+        # 10 hours, due Wednesday: only Mon and Tue are available, 3h each.
+        self.course.add_assessments(Exam("Midterm", "2026-12-16", 30, 10))
+        blocks, warnings = self.plan()
+        self.assertEqual(sum(b.duration_hours for b in blocks), 6)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("4 of 10 hours", warnings[0])
+
+    def test_earliest_deadline_goes_first(self):
+        later = Assignment("Later", "2026-12-20", 20, 1)
+        sooner = Assignment("Sooner", "2026-12-16", 20, 1)
+        self.course.add_assessments(later, sooner)
+        blocks, _ = self.plan()
+        monday = [b.assessment.title for b in blocks if b.date == MONDAY]
+        self.assertEqual(monday, ["Sooner", "Later"])
+
+    def test_finished_and_overdue_work_is_not_planned(self):
+        done = Assignment("Done", "2026-12-20", 20, 5)
+        done.mark_completed()
+        overdue = Assignment("Missed", "2026-12-10", 20, 5)
+        self.course.add_assessments(done, overdue)
+        self.assertEqual(self.plan(), ([], []))
+
+    def test_uses_longest_free_gap(self):
+        # Monday is free 08:00-09:00 and 18:00-21:00: the 3-hour evening wins.
+        self.planner.add_slot(Commitment(0, "09:00", "18:00", "Work"))
+        self.course.add_assessments(Assignment("Essay", "2026-12-20", 20, 3))
+        blocks, _ = self.plan()
+        self.assertEqual((blocks[0].date, blocks[0].start, blocks[0].end),
+                         (MONDAY, time(18), time(21)))
+
+    def test_gaps_under_30_minutes_are_skipped(self):
+        # Monday's only gap is 08:00-08:20, too short, so study starts Tuesday.
+        self.planner.add_slot(Commitment(0, "08:20", "21:00", "Work"))
+        self.course.add_assessments(Assignment("Essay", "2026-12-20", 20, 1))
+        blocks, _ = self.plan()
+        self.assertEqual(blocks[0].date, date(2026, 12, 15))
+
+
+if __name__ == "__main__":
+    unittest.main()
