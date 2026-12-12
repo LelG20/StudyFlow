@@ -1,7 +1,31 @@
-# StudyFlow
-Keep track of all your assignments and their weight on your grade.
+# StudyFlow: deadline, workload and grade planner
 
-A Python web app (Flask) built for BIT223 Object Oriented Programming I.
+A Python web app (Flask) that keeps a student's coursework, deadlines, grades and study plan in one place.
+
+Final project for **BIT223 Object Oriented Programming I**, Africa International University (SCET).
+Author: **Leon Gikonyo Muchunga** (251191BSIT).
+Live demo: https://studyflow-one-ashen.vercel.app
+
+## Problem
+
+Students can forget or lose track of assignments for many reasons, including competing classes, work, personal responsibilities, and deadlines scattered across different places. Missed submissions and last-minute work can reduce assignment marks and, over time, lower overall course grades. Students may also struggle to protect realistic study time around their classes and other commitments.
+
+## Objectives
+
+1. **Track grades by weight.** Record each piece of work with its date, estimated effort, mark and percentage weight, and show each course's current weighted grade from the work marked so far.
+2. **Remind before it's too late.** Warn about overdue work and work coming up soon, and prompt the student at the study sessions planned for today.
+3. **Plan study around real life.** Take the weekly timetable (classes and other commitments) and exam times, place study sessions in the free time before each date, and flag work that won't fit.
+4. **Show progress at a glance.** One dashboard with upcoming work, completed work, hours of work left and current course grades.
+5. **Demonstrate object-oriented design.** Build all of the above from classes that show encapsulation, abstraction, inheritance, composition, polymorphism, overloading and object lifecycle (see [Where each OOP concept is](#where-each-oop-concept-is)).
+
+## What it does
+
+- **Courses and assessments.** Five kinds of assessment, grouped by how they work:
+  - Handed in by a due date: graded assignments, reading assignments (no weight, never marked) and online CATs.
+  - Sat on a set day, with a start time, end time and venue: physical CATs and exams. These are never "overdue"; they count as done once the day has passed.
+- **Weighted grades.** Marks can be entered out of any total (e.g. 18/20). A course's weights can't add up to more than 100%.
+- **Study schedule.** Earliest date first, inside 08:00–21:00, outside classes, commitments and exam times, at most 3 hours per piece of work per day, finished the day before it's due.
+- **Dashboard.** Overdue, due-soon and today's-study reminders, workload warnings, progress and grades.
 
 ## Screenshots
 
@@ -9,7 +33,7 @@ A Python web app (Flask) built for BIT223 Object Oriented Programming I.
 |---|---|---|
 | ![Dashboard](docs/screenshots/dashboard.png) | ![Course page](docs/screenshots/course.png) | ![Study schedule](docs/screenshots/schedule.png) |
 
-More in `docs/screenshots/`, including a phone-sized dashboard.
+More in `docs/screenshots/`: each add form (`add-*.png`) and a phone-sized dashboard.
 
 ## Run it locally
 
@@ -21,6 +45,15 @@ flask --app app run --debug
 ```
 
 Then open http://127.0.0.1:5000. Data is saved to `data/studyflow.json`.
+
+### Demo data
+
+```bash
+python seed_demo.py            # only if there is no data yet
+python seed_demo.py --replace  # wipe the current data and load the demo
+```
+
+This loads three courses, every kind of assessment and a weekly timetable, dated around today so the reminders and study plan always look current. It writes to the same storage as the app, so with `DATABASE_URL` set it fills the live database.
 
 ## Run the tests
 
@@ -35,15 +68,32 @@ python -m unittest -v
 | `studyflow/assessments.py` | `Assessment` (abstract), split into `Coursework` (handed in by a due date: `GradedAssignment`, `ReadingAssignment`, `OnlineCAT`) and `Sitting` (sat on a day: `PhysicalCAT`, `Exam`) |
 | `studyflow/course.py` | `Course`, which owns its assessments and works out the weighted grade |
 | `studyflow/planner.py` | `Planner`, the top-level object holding all courses and the weekly timetable |
-| `studyflow/schedule.py` | `TimeSlot` (abstract) → `WeeklySlot` → `ClassSession`, `Commitment`; `StudyBlock`; and the `Scheduler` that builds the study plan |
+| `studyflow/schedule.py` | `TimeSlot` (abstract) → `WeeklySlot` → `ClassSession`, `Commitment`; `StudyBlock`; `SittingSlot`; and the `Scheduler` that builds the study plan |
 | `studyflow/reminders.py` | `Reminder` (abstract) → `OverdueReminder`, `DueSoonReminder`, `StudyReminder`; and the `Dashboard` that collects them |
-| `studyflow/storage.py` | `Storage` (abstract) and `JsonStorage` |
+| `studyflow/storage.py` | `Storage` (abstract) → `JsonStorage`, `PostgresStorage` |
+| `studyflow/clock.py` | "Now" and "today" in the student's timezone (Nairobi by default) |
 | `studyflow/validation.py` | Shared input checks |
 | `studyflow/errors.py` | Custom exceptions |
 | `app.py` | Flask routes (web pages) |
+| `seed_demo.py` | Loads the demo data |
 | `templates/` | HTML pages |
 | `tests/` | `unittest` tests |
 | `docs/uml.mmd` | UML class diagram (Mermaid source); `uml.png`/`uml.svg` are the rendered diagram, `uml-overview.png` shows classes and relationships only |
+
+## Where each OOP concept is
+
+| Concept | Where to look |
+|---|---|
+| Classes and interacting objects | `Dashboard` asks the `Scheduler` for a plan; the `Scheduler` reads the `Planner`, which holds `Course`s, which hold `Assessment`s |
+| Encapsulation | Private attributes (`_weight`, `_date`, …) changed only through properties with validating setters, e.g. `Assessment.weight`. `id` has no setter. `Course.assessments` returns a copy, so the 100% weight cap in `Course.add_assessments` can't be bypassed |
+| Abstraction | Abstract base classes `Assessment`, `Coursework`, `Sitting`, `TimeSlot`, `Reminder`, `Storage`, with abstract methods such as `reminder_days()`, `when()`, `label()`, `message()`, `load()`, `save()` |
+| Inheritance and `super()` | Three levels: `Assessment` → `Sitting` → `Exam`, `TimeSlot` → `WeeklySlot` → `ClassSession`. `super()` in `Sitting.__init__`, `Sitting.is_done`, `Sitting.to_dict`, `ReadingAssignment.__init__`, `WeeklySlot.__init__`, `StudyBlock.__init__`, `SittingSlot.__init__`, `StudyReminder.__init__` |
+| Composition and aggregation | A `Planner` owns its `Course`s and `WeeklySlot`s; a `Course` owns its `Assessment`s. A `StudyBlock`, `SittingSlot` or `Reminder` only points to an `Assessment` it doesn't own |
+| Polymorphism and overriding | `reminder_days()` differs for all five kinds; `when()` says "due tomorrow" for coursework and "tomorrow" for a sitting; `Sitting.is_done()`; `label()` across the `TimeSlot` family; `message()` across the `Reminder` family; `load()`/`save()` in `JsonStorage` vs `PostgresStorage`; `ReadingAssignment` overrides `record_score()` and `_check_weight()` |
+| Overloading, the Python way | Default arguments: `record_score(score, out_of=100)`, `days_until(today=None)`. `*args`: `Course.add_assessments(*assessments)`. `**kwargs`: the `Sitting` and `ReadingAssignment` constructors. Operators: `Assessment.__lt__` (so `sorted(work)` puts the earliest first) and `Course.__len__` |
+| Constructors and lifecycle | `__init__` in every class; alternative constructors `from_dict()`; `__str__`/`__repr__`; the context manager `with storage as planner:` (`Storage.__enter__`/`__exit__`) loads on entry and saves on exit only if nothing went wrong |
+| Error handling | Custom exceptions in `errors.py`; input checks in `validation.py`; `app.py` turns them into a flash message or a 404 page; a corrupt save file raises `StorageError` instead of being replaced with empty data, and `JsonStorage` writes through a temporary file so a crash can't leave half a file |
+| Testing | `unittest` suite in `tests/`. `test_uml.py` fails if the UML diagram falls out of step with the code; `test_demo.py` checks the demo data still loads |
 
 ## UML diagram
 
@@ -63,3 +113,12 @@ Live at https://studyflow-one-ashen.vercel.app (Vercel project `studyflow`, pers
 - The app's "today" is Nairobi time. Set `STUDYFLOW_TIMEZONE` (e.g. `Europe/London`) to change it.
 
 To run the Postgres tests locally, point `TEST_DATABASE_URL` at a throwaway database; without it they are skipped.
+
+## Use of AI
+
+StudyFlow was built with the help of Claude Code, an AI coding assistant made by Anthropic.
+
+- **Leon** wrote the concept note and set the requirements and product decisions: a web app hosted on Vercel, single user with no login, the kinds of assessment (graded and reading assignments, online and physical CATs, exams), and exam times and venues.
+- **Claude** proposed the technical design where Leon left the choice open (the storage classes, in-app reminders, `unittest`), and wrote the code, tests and documentation, explaining the object-oriented reasoning behind each choice.
+
+Leon is responsible for understanding, explaining and defending every part of the code.

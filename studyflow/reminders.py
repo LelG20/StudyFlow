@@ -105,7 +105,7 @@ class Dashboard:
         overdue, due_soon, study = [], [], []
         course_of = {}
         pairs = [(course, a) for course in self._planner.courses for a in course.assessments]
-        for course, assessment in sorted(pairs, key=lambda pair: pair[1].date):
+        for course, assessment in sorted(pairs, key=lambda pair: pair[1]):  # by Assessment.__lt__
             course_of[assessment.id] = course
             if assessment.is_overdue(self._today):
                 overdue.append(OverdueReminder(assessment, course))

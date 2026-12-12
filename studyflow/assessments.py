@@ -197,6 +197,16 @@ class Assessment(ABC):
             fields["date"] = fields.pop("due_date")
         return ASSESSMENT_KINDS[kind](**fields)
 
+    # ---- Operator overloading ----
+
+    def __lt__(self, other):
+        """`a < b` means a comes first: earlier date, then title A-Z.
+        This is what sorted() uses, so sorted(work) puts the earliest work first.
+        No __eq__: two assessments on the same day are still different objects."""
+        if not isinstance(other, Assessment):
+            return NotImplemented  # Python then raises TypeError for e.g. exam < 5
+        return (self._date, self._title) < (other._date, other._title)
+
     # ---- Readable text versions of the object ----
 
     def __str__(self):

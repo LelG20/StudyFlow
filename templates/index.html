@@ -89,7 +89,7 @@
       <div class="progress" role="img" aria-label="{{ '%g'|format(course.graded_weight()) }}% of the course graded">
         <span style="width: {{ course.graded_weight() }}%"></span>
       </div>
-      <span class="muted small">{{ "%g"|format(course.graded_weight()) }}% graded · {{ course.remaining_hours()|hours }} of work left</span>
+      <span class="muted small">{{ course|length }} {{ "assessment" if course|length == 1 else "assessments" }} · {{ "%g"|format(course.graded_weight()) }}% graded · {{ course.remaining_hours()|hours }} left</span>
     </a>
     {% endfor %}
     <form class="card add-card" method="post" action="{{ url_for('add_course') }}">

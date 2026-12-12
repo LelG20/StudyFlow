@@ -202,7 +202,7 @@ class Scheduler:
         work = [a for a in self._planner.all_assessments()
                 if not a.is_done(today) and a.date >= today]
         # shortcut: plans the full estimate from today and ignores hours already studied; add a "hours done" field if users want that.
-        for assessment in sorted(work, key=lambda a: a.date):
+        for assessment in sorted(work):  # earliest first, using Assessment.__lt__
             remaining = round(assessment.estimated_hours * 60)
             day = today
             while remaining > 0 and day < assessment.date:

@@ -32,6 +32,7 @@ property (+name); properties are left out for readability."
         +is_due_soon(today=None) bool
         +to_dict() dict
         +from_dict(data)$ Assessment
+        +#95;#95;lt#95;#95;(other) bool
     }
     class Coursework {
         <<abstract>>
@@ -89,6 +90,7 @@ property (+name); properties are left out for readability."
         +remaining_hours(today=None) float
         +to_dict() dict
         +from_dict(data)$ Course
+        +#95;#95;len#95;#95;() int
     }
 
     class Planner {

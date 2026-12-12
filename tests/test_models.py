@@ -109,6 +109,15 @@ class AssessmentTests(unittest.TestCase):
         self.assertIsInstance(quiz, OnlineCAT)
         self.assertEqual(quiz.date, date(2026, 12, 20))
 
+    def test_less_than_sorts_by_date_then_title(self):
+        exam = Exam("Final", "2026-12-20", 50, 20)
+        essay = GradedAssignment("Essay", "2026-12-15", 20, 5)
+        cat = OnlineCAT("CAT", "2026-12-15", 10, 1)
+        self.assertTrue(essay < exam)
+        self.assertEqual(sorted([exam, essay, cat]), [cat, essay, exam])
+        with self.assertRaises(TypeError):
+            exam < 5
+
     def test_round_trip_keeps_subclass(self):
         exam = Exam("Final", "2026-12-20", 50, 20)
         exam.record_score(64)
@@ -154,6 +163,12 @@ class CourseTests(unittest.TestCase):
             self.course.add_assessments(GradedAssignment("A", "2026-12-20", 15, 1),
                                         GradedAssignment("B", "2026-12-21", 15, 1))
         self.assertEqual(len(self.course.assessments), 1)  # all or nothing
+
+    def test_len_counts_assessments(self):
+        self.assertEqual(len(self.course), 0)
+        self.course.add_assessments(GradedAssignment("Essay", "2026-12-20", 20, 5),
+                                    ReadingAssignment("Chapter 4", "2026-12-20", 2))
+        self.assertEqual(len(self.course), 2)
 
     def test_assessments_list_is_a_copy(self):
         self.course.assessments.append("not an assessment")

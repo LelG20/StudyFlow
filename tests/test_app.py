@@ -2,9 +2,10 @@ import os
 import re
 import tempfile
 import unittest
-from datetime import date, timedelta
+from datetime import timedelta
 
 from app import app
+from studyflow import clock
 
 
 class WebAppTests(unittest.TestCase):
@@ -52,7 +53,7 @@ class WebAppTests(unittest.TestCase):
             "kind": "ClassSession", "name": "BIT223", "day": "0",
             "start": "09:00", "end": "11:00"})
         course_url = self.add_course()
-        due = (date.today() + timedelta(days=3)).isoformat()
+        due = (clock.today() + timedelta(days=3)).isoformat()
         self.client.post(course_url + "/assessments", data={
             "kind": "GradedAssignment", "title": "Essay", "date": due,
             "weight": "20", "estimated_hours": "4"})
@@ -62,7 +63,7 @@ class WebAppTests(unittest.TestCase):
 
     def test_dashboard_shows_reminders(self):
         course_url = self.add_course()
-        tomorrow = (date.today() + timedelta(days=1)).isoformat()
+        tomorrow = (clock.today() + timedelta(days=1)).isoformat()
         self.client.post(course_url + "/assessments", data={
             "kind": "OnlineCAT", "title": "CAT 3", "date": tomorrow,
             "weight": "10", "estimated_hours": "1"})
@@ -80,7 +81,7 @@ class WebAppTests(unittest.TestCase):
 
     def test_reading_and_upcoming_exam(self):
         course_url = self.add_course()
-        later = (date.today() + timedelta(days=30)).isoformat()
+        later = (clock.today() + timedelta(days=30)).isoformat()
         self.client.post(course_url + "/assessments", data={
             "kind": "ReadingAssignment", "title": "Chapter 4", "date": later,
             "estimated_hours": "2"})

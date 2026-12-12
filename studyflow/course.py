@@ -105,6 +105,10 @@ class Course:
         course.add_assessments(*(Assessment.from_dict(a) for a in data["assessments"]))
         return course
 
+    def __len__(self):
+        """Operator overloading: len(course) is its number of assessments."""
+        return len(self._assessments)
+
     def __str__(self):
         return f"{self._code} {self._name}"
 
