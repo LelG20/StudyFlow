@@ -35,6 +35,15 @@ python -m unittest -v
 | `app.py` | Flask routes (web pages) |
 | `templates/` | HTML pages |
 | `tests/` | `unittest` tests |
+| `docs/uml.mmd` | UML class diagram (Mermaid source); `uml.png`/`uml.svg` are the rendered diagram, `uml-overview.png` shows classes and relationships only |
+
+## UML diagram
+
+`docs/uml.mmd` is the source. `tests/test_uml.py` fails if a class or public method in the code is missing from it, so update the diagram whenever you change a class. To re-render the image:
+
+```bash
+npx -p @mermaid-js/mermaid-cli mmdc -i docs/uml.mmd -o docs/uml.png -s 3 -t neutral -b white
+```
 
 ## Deployment
 
