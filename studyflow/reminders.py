@@ -46,21 +46,22 @@ class OverdueReminder(Reminder):
     level = "overdue"
 
     def message(self, today=None):
-        days_late = -self._assessment.days_until_due(today)
+        days_late = -self._assessment.days_until(today)
         return (f"{self.name()} is overdue by {_days(days_late)}. "
                 f"Mark it done once you've handed it in.")
 
 
 class DueSoonReminder(Reminder):
+    """Coming up soon. The wording comes from the assessment's own when():
+    "is due tomorrow" for coursework, "is tomorrow" for an exam."""
+
     level = "soon"
 
     def message(self, today=None):
-        days = self._assessment.days_until_due(today)
-        if days == 0:
-            return f"{self.name()} is due today."
-        if days == 1:
-            return f"{self.name()} is due tomorrow."
-        return f"{self.name()} is due in {_days(days)} ({self._assessment.due_date:%a %d %b})."
+        when = self._assessment.when(today)
+        if self._assessment.days_until(today) > 1:
+            return f"{self.name()} is {when} ({self._assessment.date:%a %d %b})."
+        return f"{self.name()} is {when}."
 
 
 class StudyReminder(Reminder):
@@ -91,12 +92,17 @@ class Dashboard:
         """Work that won't fit before its deadline, from the Scheduler."""
         return list(self._warnings)
 
+    def progress(self):
+        """(done, total) across all courses. An exam counts as done once it has been sat."""
+        work = self._planner.all_assessments()
+        return sum(1 for a in work if a.is_done(self._today)), len(work)
+
     def reminders(self):
-        """Overdue first, then due soon (both earliest deadline first), then today's study."""
+        """Overdue first, then due soon (both earliest date first), then today's study."""
         overdue, due_soon, study = [], [], []
         course_of = {}
         pairs = [(course, a) for course in self._planner.courses for a in course.assessments]
-        for course, assessment in sorted(pairs, key=lambda pair: pair[1].due_date):
+        for course, assessment in sorted(pairs, key=lambda pair: pair[1].date):
             course_of[assessment.id] = course
             if assessment.is_overdue(self._today):
                 overdue.append(OverdueReminder(assessment, course))

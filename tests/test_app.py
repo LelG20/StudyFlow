@@ -26,7 +26,7 @@ class WebAppTests(unittest.TestCase):
     def test_grade_tracking_flow(self):
         course_url = self.add_course()
         self.client.post(course_url + "/assessments", data={
-            "kind": "Exam", "title": "Midterm", "due_date": "2026-12-22",
+            "kind": "Exam", "title": "Midterm", "date": "2026-12-01",  # already sat
             "weight": "30", "estimated_hours": "10"})
         page = self.client.get(course_url).get_data(as_text=True)
         self.assertIn("Midterm", page)
@@ -40,7 +40,7 @@ class WebAppTests(unittest.TestCase):
     def test_bad_input_shows_message_and_saves_nothing(self):
         course_url = self.add_course()
         response = self.client.post(course_url + "/assessments", data={
-            "kind": "Assignment", "title": "Essay", "due_date": "2026-12-20",
+            "kind": "GradedAssignment", "title": "Essay", "date": "2026-12-20",
             "weight": "150", "estimated_hours": "5"},
             headers={"Referer": course_url}, follow_redirects=True)
         page = response.get_data(as_text=True)
@@ -54,7 +54,7 @@ class WebAppTests(unittest.TestCase):
         course_url = self.add_course()
         due = (date.today() + timedelta(days=3)).isoformat()
         self.client.post(course_url + "/assessments", data={
-            "kind": "Assignment", "title": "Essay", "due_date": due,
+            "kind": "GradedAssignment", "title": "Essay", "date": due,
             "weight": "20", "estimated_hours": "4"})
         page = self.client.get("/schedule").get_data(as_text=True)
         self.assertIn("BIT223 class", page)
@@ -64,11 +64,33 @@ class WebAppTests(unittest.TestCase):
         course_url = self.add_course()
         tomorrow = (date.today() + timedelta(days=1)).isoformat()
         self.client.post(course_url + "/assessments", data={
-            "kind": "Quiz", "title": "Quiz 3", "due_date": tomorrow,
+            "kind": "OnlineCAT", "title": "CAT 3", "date": tomorrow,
             "weight": "10", "estimated_hours": "1"})
         page = self.client.get("/").get_data(as_text=True)
-        self.assertIn("BIT223 Quiz 3 is due tomorrow.", page)
+        self.assertIn("BIT223 CAT 3 is due tomorrow.", page)
         self.assertIn("0 of 1 assessments done", page)
+
+    def test_each_kind_has_its_own_form(self):
+        course_url = self.add_course()
+        page = self.client.get(course_url + "?add=ReadingAssignment").get_data(as_text=True)
+        self.assertIn("Read by", page)
+        self.assertNotIn('name="weight"', page)  # reading carries no weight
+        page = self.client.get(course_url + "?add=PhysicalCAT").get_data(as_text=True)
+        self.assertIn("Sitting on", page)
+
+    def test_reading_and_upcoming_exam(self):
+        course_url = self.add_course()
+        later = (date.today() + timedelta(days=30)).isoformat()
+        self.client.post(course_url + "/assessments", data={
+            "kind": "ReadingAssignment", "title": "Chapter 4", "date": later,
+            "estimated_hours": "2"})
+        self.client.post(course_url + "/assessments", data={
+            "kind": "Exam", "title": "Final", "date": later,
+            "weight": "50", "estimated_hours": "10"})
+        page = self.client.get(course_url).get_data(as_text=True)
+        self.assertIn("Not marked", page)        # the reading
+        self.assertIn("After you sit it", page)  # the exam: no mark yet
+        self.assertEqual(page.count("Mark done"), 1)  # only the reading can be handed in
 
     def test_unknown_course_is_404(self):
         self.assertEqual(self.client.get("/courses/nope").status_code, 404)

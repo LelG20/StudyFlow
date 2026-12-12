@@ -85,8 +85,8 @@ class Course:
         points = sum(a.score * a.weight for a in graded)
         return points / self.graded_weight()
 
-    def remaining_hours(self):
-        return sum(a.estimated_hours for a in self._assessments if not a.completed)
+    def remaining_hours(self, today=None):
+        return sum(a.estimated_hours for a in self._assessments if not a.is_done(today))
 
     # ---- Saving and loading ----
 

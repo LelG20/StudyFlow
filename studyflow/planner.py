@@ -33,9 +33,9 @@ class Planner:
     def all_assessments(self):
         return [a for course in self._courses for a in course.assessments]
 
-    def remaining_hours(self):
+    def remaining_hours(self, today=None):
         # Each Course already knows its own remaining hours; the Planner just adds them up.
-        return sum(course.remaining_hours() for course in self._courses)
+        return sum(course.remaining_hours(today) for course in self._courses)
 
     # ---- Weekly timetable ----
 

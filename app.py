@@ -69,7 +69,11 @@ def delete_course(course_id):
 @app.get("/courses/<course_id>")
 def course_page(course_id):
     course = get_storage().load().get_course(course_id)
-    return render_template("course.html", course=course, kinds=ASSESSMENT_KINDS)
+    # Which "add" form to show, e.g. ?add=PhysicalCAT. Each kind has its own form.
+    adding = request.args.get("add", "GradedAssignment")
+    if adding not in ASSESSMENT_KINDS:
+        adding = "GradedAssignment"
+    return render_template("course.html", course=course, adding=adding)
 
 
 @app.post("/courses/<course_id>/assessments")
@@ -79,10 +83,12 @@ def add_assessment(course_id):
     if kind is None:
         abort(400)
     with get_storage() as planner:
-        assessment = kind(form["title"], form["due_date"], form["weight"],
-                          form["estimated_hours"])
+        # A reading assignment's form has no weight field, so it defaults to 0.
+        assessment = kind(title=form["title"], date=form["date"],
+                          weight=form.get("weight", 0),
+                          estimated_hours=form["estimated_hours"])
         planner.get_course(course_id).add_assessments(assessment)
-    return redirect(url_for("course_page", course_id=course_id))
+    return redirect(url_for("course_page", course_id=course_id, add=kind.__name__))
 
 
 @app.post("/courses/<course_id>/assessments/<assessment_id>/score")

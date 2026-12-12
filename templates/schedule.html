@@ -51,8 +51,8 @@
       {% for block in day_blocks %}
       <div class="block">
         <time>{{ block.start.strftime("%H:%M") }}–{{ block.end.strftime("%H:%M") }}</time>
-        <span><strong>{{ block.label() }}</strong> <span class="kind">{{ block.assessment.kind }}</span></span>
-        <span class="muted small">due {{ block.assessment.due_date.strftime("%a %d %b") }}</span>
+        <span><strong>{{ block.label() }}</strong> <span class="kind">{{ block.assessment.display_name }}</span></span>
+        <span class="muted small">{{ "due" if block.assessment.has_deadline else "sitting on" }} {{ block.assessment.date.strftime("%a %d %b") }}</span>
       </div>
       {% endfor %}
     </div>

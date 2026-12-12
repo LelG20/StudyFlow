@@ -1,4 +1,18 @@
-"""Graded coursework: the abstract Assessment class and its three kinds."""
+"""Coursework and exams: the abstract Assessment class and its five kinds.
+
+The kinds are grouped by how they behave, not by what they're called:
+
+    Assessment (abstract)
+    ├── Coursework (abstract): finished on your own and handed in by a due date
+    │   ├── GradedAssignment
+    │   ├── ReadingAssignment   (carries no weight, never marked)
+    │   └── OnlineCAT
+    └── Sitting (abstract): sat on a set day, so it's never "due" or "overdue"
+        ├── PhysicalCAT
+        └── Exam
+
+A physical CAT works like an exam, so it sits next to Exam, not next to OnlineCAT.
+"""
 
 import uuid
 from abc import ABC, abstractmethod
@@ -8,19 +22,35 @@ from .errors import ValidationError
 from .validation import require_date, require_number, require_text
 
 
-class Assessment(ABC):
-    """One piece of graded work in a course.
+def relative_day(days):
+    """0 -> "today", 1 -> "tomorrow", 5 -> "in 5 days", -3 -> "3 days ago"."""
+    if days == 0:
+        return "today"
+    if days == 1:
+        return "tomorrow"
+    if days == -1:
+        return "yesterday"
+    if days > 1:
+        return f"in {days} days"
+    return f"{-days} days ago"
 
-    Abstract: you create an Assignment, Exam or Quiz, never a plain Assessment.
+
+class Assessment(ABC):
+    """One piece of work in a course.
+
+    Abstract: you create one of the five kinds above, never a plain Assessment.
     Attributes are private (leading underscore) and changed only through
     properties and methods, so the checks below can never be skipped.
     """
 
-    def __init__(self, title, due_date, weight, estimated_hours,
+    display_name = "Assessment"  # the name shown on the page; each kind sets its own
+    has_deadline = True          # handed in by a date (True) or sat on a day (False)
+
+    def __init__(self, title, date, weight, estimated_hours,
                  score=None, completed=False, assessment_id=None):
         # These assignments go through the property setters, so they are validated.
         self.title = title
-        self.due_date = due_date
+        self.date = date
         self.weight = weight
         self.estimated_hours = estimated_hours
         self._id = assessment_id or uuid.uuid4().hex[:8]
@@ -33,7 +63,20 @@ class Assessment(ABC):
 
     @abstractmethod
     def reminder_days(self):
-        """How many days before the due date this kind of work needs attention."""
+        """How many days before its date this kind of work needs attention."""
+
+    @abstractmethod
+    def when(self, today=None):
+        """Its date in words, e.g. "due tomorrow" or "in 3 days"."""
+
+    def is_done(self, today=None):
+        """Finished, so it needs no more work. Sitting overrides this."""
+        return self._completed
+
+    def _check_weight(self, weight):
+        """Called by the weight setter. ReadingAssignment overrides it."""
+        if weight <= 0:
+            raise ValidationError("Weight must be more than 0%.")
 
     # ---- Properties: controlled access to private data ----
 
@@ -43,7 +86,7 @@ class Assessment(ABC):
 
     @property
     def kind(self):
-        return type(self).__name__  # "Assignment", "Exam" or "Quiz"
+        return type(self).__name__  # the class name, e.g. "OnlineCAT"; used when saving
 
     @property
     def title(self):
@@ -54,12 +97,13 @@ class Assessment(ABC):
         self._title = require_text(value, "Title")
 
     @property
-    def due_date(self):
-        return self._due_date
+    def date(self):
+        """The due date for coursework, or the day it's sat for a sitting."""
+        return self._date
 
-    @due_date.setter
-    def due_date(self, value):
-        self._due_date = require_date(value, "Due date")
+    @date.setter
+    def date(self, value):
+        self._date = require_date(value, "Date")
 
     @property
     def weight(self):
@@ -68,9 +112,8 @@ class Assessment(ABC):
 
     @weight.setter
     def weight(self, value):
-        weight = require_number(value, "Weight", maximum=100)
-        if weight <= 0:
-            raise ValidationError("Weight must be more than 0%.")
+        weight = require_number(value, "Weight", minimum=0, maximum=100)
+        self._check_weight(weight)  # the rest of the check depends on the subclass
         self._weight = weight
 
     @property
@@ -87,10 +130,6 @@ class Assessment(ABC):
         return self._score
 
     @property
-    def completed(self):
-        return self._completed
-
-    @property
     def is_graded(self):
         return self._score is not None
 
@@ -104,23 +143,25 @@ class Assessment(ABC):
             raise ValidationError("Out of must be more than 0.")
         score = require_number(score, "Score", minimum=0, maximum=out_of)
         self._score = score / out_of * 100
-        self._completed = True  # graded work has been handed in
+        self._completed = True  # marked work is finished
 
     def mark_completed(self):
         self._completed = True
 
-    def days_until_due(self, today=None):
+    def days_until(self, today=None):
         today = today or clock.today()
-        return (self._due_date - today).days
+        return (self._date - today).days
 
     def is_overdue(self, today=None):
-        return not self._completed and self.days_until_due(today) < 0
+        # is_done() is dynamically bound: a Sitting counts as done once its day
+        # has passed, so exams and physical CATs are never overdue.
+        return not self.is_done(today) and self.days_until(today) < 0
 
     def is_due_soon(self, today=None):
-        # Calls self.reminder_days(), so the answer depends on the subclass
-        # (dynamic binding): a Quiz is "soon" at 1 day, an Exam at 7.
-        days = self.days_until_due(today)
-        return not self._completed and 0 <= days <= self.reminder_days()
+        # Calls self.reminder_days(), so the answer depends on the subclass:
+        # an OnlineCAT is "soon" at 2 days, an Exam at 7.
+        days = self.days_until(today)
+        return not self.is_done(today) and 0 <= days <= self.reminder_days()
 
     # ---- Saving and loading ----
 
@@ -129,7 +170,7 @@ class Assessment(ABC):
             "kind": self.kind,
             "id": self._id,
             "title": self._title,
-            "due_date": self._due_date.isoformat(),
+            "date": self._date.isoformat(),
             "weight": self._weight,
             "estimated_hours": self._estimated_hours,
             "score": self._score,
@@ -139,34 +180,96 @@ class Assessment(ABC):
     @staticmethod
     def from_dict(data):
         """Rebuild the right subclass from saved data."""
-        cls = ASSESSMENT_KINDS[data["kind"]]
-        return cls(data["title"], data["due_date"], data["weight"],
-                   data["estimated_hours"], score=data["score"],
-                   completed=data["completed"], assessment_id=data["id"])
+        # Files saved before the kinds were split used "Assignment", "Quiz" and "due_date".
+        kind = _OLD_KIND_NAMES.get(data["kind"], data["kind"])
+        cls = ASSESSMENT_KINDS[kind]
+        return cls(title=data["title"], date=data.get("date") or data["due_date"],
+                   weight=data["weight"], estimated_hours=data["estimated_hours"],
+                   score=data["score"], completed=data["completed"],
+                   assessment_id=data["id"])
 
     # ---- Readable text versions of the object ----
 
     def __str__(self):
-        return f"{self.kind}: {self._title} (due {self._due_date}, {self._weight:g}%)"
+        return f"{self.display_name}: {self._title} ({self._date}, {self._weight:g}%)"
 
     def __repr__(self):
         return f"{self.kind}(id={self._id!r}, title={self._title!r})"
 
 
-class Assignment(Assessment):
+class Coursework(Assessment):
+    """Work you finish in your own time and hand in by a due date."""
+
+    has_deadline = True
+
+    def when(self, today=None):
+        return "due " + relative_day(self.days_until(today))
+
+
+class Sitting(Assessment):
+    """Work you sit on a set day, like an exam. It isn't handed in, so it's
+    never "due" or "overdue": once the day has passed, it's done."""
+
+    has_deadline = False
+
+    def when(self, today=None):
+        return relative_day(self.days_until(today))
+
+    def is_done(self, today=None):
+        # Overrides Assessment.is_done(), then adds to the parent's answer.
+        return super().is_done(today) or self.days_until(today) < 0
+
+
+class GradedAssignment(Coursework):
+    display_name = "Assignment"
+
     def reminder_days(self):
         return 3  # enough time to finish written work
 
 
-class Exam(Assessment):
+class ReadingAssignment(Coursework):
+    """Reading set for a class. It has a date and takes time, but no marks."""
+
+    display_name = "Reading"
+
+    def __init__(self, title, date, estimated_hours, weight=0, **kwargs):
+        # No weight to ask for, so it comes last with a default of 0. It is still
+        # accepted so saved data loads the same way as every other kind.
+        super().__init__(title, date, weight, estimated_hours, **kwargs)
+
+    def reminder_days(self):
+        return 1  # read it the day before class
+
+    def _check_weight(self, weight):
+        if weight != 0:
+            raise ValidationError("Reading assignments don't count toward your grade.")
+
+    def record_score(self, score, out_of=100):
+        raise ValidationError("Reading assignments aren't marked.")
+
+
+class OnlineCAT(Coursework):
+    display_name = "Online CAT"
+
+    def reminder_days(self):
+        return 2  # a short task, but it has to be submitted in time
+
+
+class PhysicalCAT(Sitting):
+    display_name = "Physical CAT"
+
+    def reminder_days(self):
+        return 3  # a few days of revision
+
+
+class Exam(Sitting):
+    display_name = "Exam"
+
     def reminder_days(self):
         return 7  # revision starts a week out
 
 
-class Quiz(Assessment):
-    def reminder_days(self):
-        return 1  # a quick review the day before
-
-
 # Used by from_dict() and the web form to turn a kind name into its class.
-ASSESSMENT_KINDS = {cls.__name__: cls for cls in (Assignment, Exam, Quiz)}
+ASSESSMENT_KINDS = {cls.__name__: cls for cls in
+                    (GradedAssignment, ReadingAssignment, OnlineCAT, PhysicalCAT, Exam)}
+_OLD_KIND_NAMES = {"Assignment": "GradedAssignment", "Quiz": "OnlineCAT"}

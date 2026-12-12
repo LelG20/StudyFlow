@@ -11,9 +11,46 @@
     .title-cell strong { display: block; }
     .score-form { display: flex; align-items: center; gap: .35rem; }
     .score-form input { width: 4.5rem; padding: .35rem .5rem; }
+    .kind-pill { display: inline-block; font-size: .72rem; font-weight: 600; padding: .1rem .45rem; border-radius: 6px; }
+    .kind-pill.assignment { background: var(--primary-soft); color: var(--primary); }
+    .kind-pill.online { background: #e0f4f4; color: #0f766e; }
+    .kind-pill.sitting { background: var(--amber-soft); color: var(--amber); }
+    .tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
+    .tabs a { padding: .55rem 1rem; text-decoration: none; color: var(--muted); font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+    .tabs a[aria-current="page"] { color: var(--text); border-bottom-color: var(--primary); }
+    .add-form { border-top: 4px solid var(--primary); }
+    .add-form.online { border-top-color: #0f766e; }
+    .add-form.sitting { border-top-color: #e3a008; }
+    .add-form.online .btn-primary { background: #0f766e; }
+    .add-form.sitting .btn-primary { background: #b45309; }
+    .form-intro { margin: 0 0 1rem; color: var(--muted); }
+    .segmented { display: inline-flex; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 3px; margin-bottom: .9rem; }
+    .segmented a { padding: .35rem .9rem; border-radius: 7px; text-decoration: none; color: var(--muted); font-weight: 600; font-size: .9rem; }
+    .segmented a[aria-current="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
     .danger-zone { margin-top: 2.5rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 {% endblock %}
 {% block content %}
+{# One entry per kind of assessment: the add form's wording, and a colour theme.
+   Exams and physical CATs work the same way, so their forms match. #}
+{% set assignment_choices = [("GradedAssignment", "Graded"), ("ReadingAssignment", "Reading")] %}
+{% set cat_choices = [("OnlineCAT", "Online"), ("PhysicalCAT", "Physical")] %}
+{% set forms = {
+  "GradedAssignment": {"theme": "assignment", "choices": assignment_choices, "button": "assignment",
+      "intro": "Work you hand in by a due date and get marked on.",
+      "placeholder": "e.g. Lab report 2", "date": "Due date", "weighted": true, "hours": "Hours of work"},
+  "ReadingAssignment": {"theme": "assignment", "choices": assignment_choices, "button": "reading",
+      "intro": "Reading set for class. It doesn't count toward your grade, but its time is planned in your schedule.",
+      "placeholder": "e.g. Read chapter 4", "date": "Read by", "weighted": false, "hours": "Hours of reading"},
+  "OnlineCAT": {"theme": "online", "choices": cat_choices, "button": "CAT",
+      "intro": "Done online in your own time and submitted by a due date.",
+      "placeholder": "e.g. CAT 1", "date": "Submit by", "weighted": true, "hours": "Hours of work"},
+  "PhysicalCAT": {"theme": "sitting", "choices": cat_choices, "button": "CAT",
+      "intro": "Sat in class on a set day, just like an exam. Your revision is planned before it.",
+      "placeholder": "e.g. CAT 2", "date": "Sitting on", "weighted": true, "hours": "Hours of revision"},
+  "Exam": {"theme": "sitting", "choices": none, "button": "exam",
+      "intro": "Sat on a set day. Your revision is planned before it.",
+      "placeholder": "e.g. Final exam", "date": "Sitting on", "weighted": true, "hours": "Hours of revision"},
+} %}
 {% set grade = course.current_grade() %}
 {% set graded = course.graded_weight() %}
 {% set planned = course.total_weight() %}
@@ -49,29 +86,30 @@
   <div class="card table-card">
     <table>
       <thead>
-        <tr><th>Assessment</th><th>Due</th><th>Weight</th><th>Est. time</th><th>Score</th><th><span class="sr-only">Actions</span></th></tr>
+        <tr><th>Assessment</th><th>Date</th><th>Weight</th><th>Est. time</th><th>Score</th><th><span class="sr-only">Actions</span></th></tr>
       </thead>
       <tbody>
-      {% for a in course.assessments|sort(attribute="due_date") %}
-      {% set days = a.days_until_due() %}
+      {% for a in course.assessments|sort(attribute="date") %}
       <tr>
         <td class="title-cell">
           <strong>{{ a.title }}</strong>
-          <span class="kind">{{ a.kind }}</span>
+          <span class="kind-pill {{ forms[a.kind].theme }}">{{ a.display_name }}</span>
           {% if a.is_overdue() %}<span class="badge overdue">Overdue</span>
-          {% elif a.is_due_soon() %}<span class="badge soon">Due soon</span>
-          {% elif a.completed %}<span class="badge done">Done</span>{% endif %}
+          {% elif a.is_due_soon() %}<span class="badge soon">{{ "Due soon" if a.has_deadline else "Coming up" }}</span>
+          {% elif a.is_done() %}<span class="badge done">{{ "Done" if a.has_deadline else "Sat" }}</span>{% endif %}
         </td>
         <td>
-          {{ a.due_date.strftime("%a %d %b") }}<br>
-          <span class="muted small">{% if days == 0 %}today{% elif days == 1 %}tomorrow{% elif days > 1 %}in {{ days }} days{% elif days == -1 %}yesterday{% else %}{{ -days }} days ago{% endif %}</span>
+          {{ a.date.strftime("%a %d %b") }}<br>
+          <span class="muted small">{{ a.when() }}</span>
         </td>
-        <td>{{ "%g"|format(a.weight) }}%</td>
+        <td>{% if a.weight %}{{ "%g"|format(a.weight) }}%{% else %}<span class="muted">—</span>{% endif %}</td>
         <td>{{ a.estimated_hours|hours }}</td>
         <td>
-          {% if a.is_graded %}
+          {% if not a.weight %}
+            <span class="muted small">Not marked</span>
+          {% elif a.is_graded %}
             <strong>{{ "%.1f%%"|format(a.score) }}</strong>
-          {% else %}
+          {% elif a.has_deadline or a.is_done() %}
             <form class="score-form" method="post"
                   action="{{ url_for('record_score', course_id=course.id, assessment_id=a.id) }}">
               <input name="score" placeholder="Mark" aria-label="Mark for {{ a.title }}" required>
@@ -79,10 +117,12 @@
               <input name="out_of" placeholder="100" aria-label="Out of">
               <button class="btn-secondary btn-small">Save</button>
             </form>
+          {% else %}
+            <span class="muted small">After you sit it</span>
           {% endif %}
         </td>
         <td class="actions">
-          {% if not a.completed %}
+          {% if a.has_deadline and not a.is_done() %}
           <form class="inline" method="post"
                 action="{{ url_for('complete_assessment', course_id=course.id, assessment_id=a.id) }}">
             <button class="btn-secondary btn-small">Mark done</button>
@@ -105,16 +145,36 @@
 </section>
 
 <section>
-  <h2 class="section-title">Add an assessment</h2>
-  <form class="card form-grid" method="post" action="{{ url_for('add_assessment', course_id=course.id) }}">
-    <label>Type
-      <select name="kind">{% for name in kinds %}<option>{{ name }}</option>{% endfor %}</select>
-    </label>
-    <label class="grow">Title <input name="title" placeholder="e.g. Lab report 2" required></label>
-    <label>Due date <input type="date" name="due_date" required></label>
-    <label>Weight (%) <input class="short" type="number" name="weight" min="0" max="100" step="any" required></label>
-    <label>Est. hours <input class="short" type="number" name="estimated_hours" min="0" step="any" required></label>
-    <button class="btn-primary">Add</button>
+  <h2 class="section-title">Add to {{ course.code }}</h2>
+  {% set f = forms[adding] %}
+  <nav class="tabs" aria-label="What to add">
+    {% for name, first, members in [("Assignment", "GradedAssignment", ["GradedAssignment", "ReadingAssignment"]),
+                                    ("CAT", "OnlineCAT", ["OnlineCAT", "PhysicalCAT"]),
+                                    ("Exam", "Exam", ["Exam"])] %}
+    <a href="{{ url_for('course_page', course_id=course.id, add=first) }}"
+       {% if adding in members %}aria-current="page"{% endif %}>{{ name }}</a>
+    {% endfor %}
+  </nav>
+  <form class="card add-form {{ f.theme }}" method="post" action="{{ url_for('add_assessment', course_id=course.id) }}">
+    {% if f.choices %}
+    <div class="segmented" role="group" aria-label="Type">
+      {% for kind, label in f.choices %}
+      <a href="{{ url_for('course_page', course_id=course.id, add=kind) }}"
+         {% if kind == adding %}aria-current="true"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <p class="form-intro">{{ f.intro }}</p>
+    <input type="hidden" name="kind" value="{{ adding }}">
+    <div class="form-grid">
+      <label class="grow">Title <input name="title" placeholder="{{ f.placeholder }}" required></label>
+      <label>{{ f.date }} <input type="date" name="date" required></label>
+      {% if f.weighted %}
+      <label>Weight (%) <input class="short" type="number" name="weight" min="0" max="100" step="any" required></label>
+      {% endif %}
+      <label>{{ f.hours }} <input class="short" type="number" name="estimated_hours" min="0" step="any" required></label>
+      <button class="btn-primary">Add {{ f.button }}</button>
+    </div>
   </form>
 </section>
 

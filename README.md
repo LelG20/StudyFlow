@@ -32,7 +32,7 @@ python -m unittest -v
 
 | File | What it holds |
 |---|---|
-| `studyflow/assessments.py` | `Assessment` (abstract) and its subclasses `Assignment`, `Exam`, `Quiz` |
+| `studyflow/assessments.py` | `Assessment` (abstract), split into `Coursework` (handed in by a due date: `GradedAssignment`, `ReadingAssignment`, `OnlineCAT`) and `Sitting` (sat on a day: `PhysicalCAT`, `Exam`) |
 | `studyflow/course.py` | `Course`, which owns its assessments and works out the weighted grade |
 | `studyflow/planner.py` | `Planner`, the top-level object holding all courses and the weekly timetable |
 | `studyflow/schedule.py` | `TimeSlot` (abstract) → `WeeklySlot` → `ClassSession`, `Commitment`; `StudyBlock`; and the `Scheduler` that builds the study plan |

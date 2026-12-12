@@ -176,12 +176,12 @@ class Scheduler:
         blocks = []
         warnings = []
         work = [a for a in self._planner.all_assessments()
-                if not a.completed and a.due_date >= today]
+                if not a.is_done(today) and a.date >= today]
         # shortcut: plans the full estimate from today and ignores hours already studied; add a "hours done" field if users want that.
-        for assessment in sorted(work, key=lambda a: a.due_date):
+        for assessment in sorted(work, key=lambda a: a.date):
             remaining = round(assessment.estimated_hours * 60)
             day = today
-            while remaining > 0 and day < assessment.due_date:
+            while remaining > 0 and day < assessment.date:
                 not_before = start_today if day == today else 0
                 gap = self._longest_free_gap(day, blocks, not_before)
                 if gap:
@@ -195,7 +195,7 @@ class Scheduler:
                 warnings.append(
                     f"{assessment.title}: {remaining / 60:g} of "
                     f"{assessment.estimated_hours:g} hours don't fit before "
-                    f"{assessment.due_date:%a %d %b}.")
+                    f"{assessment.date:%a %d %b}.")
         blocks.sort(key=lambda b: (b.date, b.start))
         return blocks, warnings
 

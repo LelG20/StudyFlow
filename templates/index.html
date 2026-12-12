@@ -16,8 +16,7 @@
 {% endblock %}
 {% block content %}
 {% set reminders = dashboard.reminders() %}
-{% set work = planner.all_assessments() %}
-{% set done = work|selectattr("completed")|list|length %}
+{% set done, total = dashboard.progress() %}
 {% set attention = reminders|rejectattr("level", "equalto", "study")|list|length %}
 {% set study_today = reminders|selectattr("level", "equalto", "study")|list|length %}
 
@@ -31,9 +30,9 @@
 <div class="stats">
   <div class="card">
     <span class="stat-label">Progress</span>
-    <span class="stat-value">{{ done }} of {{ work|length }} <small>done</small></span>
-    <div class="progress" role="img" aria-label="{{ done }} of {{ work|length }} assessments done">
-      <span style="width: {{ (done / work|length * 100) if work else 0 }}%"></span>
+    <span class="stat-value">{{ done }} of {{ total }} <small>done</small></span>
+    <div class="progress" role="img" aria-label="{{ done }} of {{ total }} assessments done">
+      <span style="width: {{ (done / total * 100) if total else 0 }}%"></span>
     </div>
   </div>
   <div class="card">
@@ -60,7 +59,7 @@
     {% for reminder in reminders %}
     <li class="reminder {{ reminder.level }}">
       <a href="{{ url_for('course_page', course_id=reminder.course.id) }}">{{ reminder.message() }}</a>
-      <span class="tag">{{ {"overdue": "Overdue", "soon": "Due soon", "study": "Study"}[reminder.level] }}</span>
+      <span class="tag">{% if reminder.level == "overdue" %}Overdue{% elif reminder.level == "study" %}Study{% elif reminder.assessment.has_deadline %}Due soon{% else %}Coming up{% endif %}</span>
     </li>
     {% endfor %}
     {% for message in dashboard.warnings %}

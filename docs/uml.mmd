@@ -1,8 +1,8 @@
 classDiagram
     direction TB
-    %% Colour key: green = graded work, blue = timetable and study plan,
+    %% Colour key: green = coursework and exams, blue = timetable and study plan,
     %% orange = reminders, purple = saving, grey = errors.
-    note "Colours: green = graded work, blue = timetable and study plan,
+    note "Colours: green = coursework and exams, blue = timetable and study plan,
 orange = reminders, purple = saving, grey = errors.
 Each private attribute (-_name) has a public read-only
 property (+name); properties are left out for readability."
@@ -10,35 +10,62 @@ property (+name); properties are left out for readability."
     %% ---------- Graded work ----------
     class Assessment {
         <<abstract>>
+        +display_name: str$
+        +has_deadline: bool$
         -_id: str
         -_title: str
-        -_due_date: date
+        -_date: date
         -_weight: float
         -_estimated_hours: float
         -_score: float
         -_completed: bool
-        +#95;#95;init#95;#95;(title, due_date, weight, estimated_hours, score=None, completed=False, assessment_id=None)
+        +#95;#95;init#95;#95;(title, date, weight, estimated_hours, score=None, completed=False, assessment_id=None)
         +reminder_days()* int
+        +when(today=None)* str
+        +is_done(today=None) bool
+        #_check_weight(weight)
         +record_score(score, out_of=100)
         +mark_completed()
-        +days_until_due(today=None) int
+        +days_until(today=None) int
         +is_overdue(today=None) bool
         +is_due_soon(today=None) bool
         +to_dict() dict
         +from_dict(data)$ Assessment
     }
-    class Assignment {
+    class Coursework {
+        <<abstract>>
+        +when(today=None) str
+    }
+    class Sitting {
+        <<abstract>>
+        +when(today=None) str
+        +is_done(today=None) bool
+    }
+    class GradedAssignment {
+        +reminder_days() int
+    }
+    class ReadingAssignment {
+        +#95;#95;init#95;#95;(title, date, estimated_hours, weight=0, **kwargs)
+        +reminder_days() int
+        #_check_weight(weight)
+        +record_score(score, out_of=100)
+    }
+    class OnlineCAT {
+        +reminder_days() int
+    }
+    class PhysicalCAT {
         +reminder_days() int
     }
     class Exam {
         +reminder_days() int
     }
-    class Quiz {
-        +reminder_days() int
-    }
-    Assessment <|-- Assignment
-    Assessment <|-- Exam
-    Assessment <|-- Quiz
+    Assessment <|-- Coursework
+    Assessment <|-- Sitting
+    Coursework <|-- GradedAssignment
+    Coursework <|-- ReadingAssignment
+    Coursework <|-- OnlineCAT
+    Sitting <|-- PhysicalCAT
+    Sitting <|-- Exam
 
     class Course {
         -_id: str
@@ -52,7 +79,7 @@ property (+name); properties are left out for readability."
         +total_weight() float
         +graded_weight() float
         +current_grade() float
-        +remaining_hours() float
+        +remaining_hours(today=None) float
         +to_dict() dict
         +from_dict(data)$ Course
     }
@@ -65,7 +92,7 @@ property (+name); properties are left out for readability."
         +get_course(course_id) Course
         +remove_course(course_id)
         +all_assessments() list~Assessment~
-        +remaining_hours() float
+        +remaining_hours(today=None) float
         +add_slot(slot) WeeklySlot
         +remove_slot(slot_id)
         +to_dict() dict
@@ -158,6 +185,7 @@ property (+name); properties are left out for readability."
         -_blocks: list~StudyBlock~
         -_warnings: list~str~
         +#95;#95;init#95;#95;(planner, now=None)
+        +progress() tuple
         +reminders() list~Reminder~
     }
     Dashboard --> "1" Planner : reads
@@ -202,9 +230,13 @@ property (+name); properties are left out for readability."
 
     %% ---------- Colours ----------
     style Assessment fill:#e8f5e9,stroke:#2e7d32
-    style Assignment fill:#e8f5e9,stroke:#2e7d32
+    style Coursework fill:#e8f5e9,stroke:#2e7d32
+    style Sitting fill:#e8f5e9,stroke:#2e7d32
+    style GradedAssignment fill:#e8f5e9,stroke:#2e7d32
+    style ReadingAssignment fill:#e8f5e9,stroke:#2e7d32
+    style OnlineCAT fill:#e8f5e9,stroke:#2e7d32
+    style PhysicalCAT fill:#e8f5e9,stroke:#2e7d32
     style Exam fill:#e8f5e9,stroke:#2e7d32
-    style Quiz fill:#e8f5e9,stroke:#2e7d32
     style Course fill:#e8f5e9,stroke:#2e7d32
     style Planner fill:#e8f5e9,stroke:#2e7d32
     style TimeSlot fill:#e3f2fd,stroke:#1565c0
