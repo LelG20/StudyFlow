@@ -10,6 +10,8 @@
       --primary: #4f46e5; --primary-dark: #4338ca; --primary-soft: #eef0ff;
       --red: #c2261d; --red-soft: #fdecea; --amber: #a15c07; --amber-soft: #fdf3e1;
       --blue: #1f5fbf; --blue-soft: #e8f0fd; --green: #157347; --green-soft: #e6f5ec;
+      /* Colours for marks (dots, stripes, bars) per kind of work; checked for colour-blind separation */
+      --mark-assignment: #4f46e5; --mark-online: #0d9488; --mark-sitting: #b45309; --mark-study: #1f5fbf;
       --radius: 14px; --shadow: 0 1px 2px rgba(30, 35, 51, .06), 0 1px 3px rgba(30, 35, 51, .04);
     }
     * { box-sizing: border-box; }
@@ -99,6 +101,20 @@
       .brand span:not(.logo) { display: none; }
       h1 { font-size: 1.45rem; }
     }
+    /* Assessment kinds: coloured by how they work (see _assessment_form.html) */
+    .kind-pill { display: inline-block; font-size: .72rem; font-weight: 600; padding: .1rem .45rem; border-radius: 6px; }
+    .kind-pill.assignment { background: var(--primary-soft); color: var(--primary); }
+    .kind-pill.online { background: #e0f4f4; color: #0f766e; }
+    .kind-pill.sitting { background: var(--amber-soft); color: var(--amber); }
+    .add-form { border-top: 4px solid var(--primary); }
+    .add-form.online { border-top-color: #0f766e; }
+    .add-form.sitting { border-top-color: #e3a008; }
+    .add-form.online .btn-primary { background: #0f766e; }
+    .add-form.sitting .btn-primary { background: #b45309; }
+    .add-form input.venue { width: 6.5rem; }
+    .add-form input[type="time"] { width: 7.5rem; }
+    .add-form .grow { min-width: 10rem; }
+    .form-intro { margin: 0 0 1rem; color: var(--muted); }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     {% block styles %}{% endblock %}
   </style>

@@ -26,6 +26,16 @@ def hours(value):
     return f"{value:g} hour" if value == 1 else f"{value:g} hours"
 
 
+def assessment_fields(form, kind):
+    """The add and edit forms' fields, as keyword arguments for the kind's constructor."""
+    # A reading assignment's form has no weight field, so it defaults to 0.
+    fields = {"title": form["title"], "date": form["date"],
+              "weight": form.get("weight", 0), "estimated_hours": form["estimated_hours"]}
+    if not kind.has_deadline:  # exams and physical CATs also have times and a venue
+        fields.update(start=form["start"], end=form["end"], venue=form.get("venue", ""))
+    return fields
+
+
 def get_storage():
     """Postgres when DATABASE_URL is set (on Vercel), otherwise a local JSON file.
     The routes don't care which: both are a Storage with the same methods."""
@@ -49,7 +59,7 @@ def user_error(error):
 @app.get("/")
 def index():
     planner = get_storage().load()
-    return render_template("index.html", planner=planner, dashboard=Dashboard(planner), now=clock.now())
+    return render_template("index.html", planner=planner, dashboard=Dashboard(planner))
 
 
 @app.post("/courses")
@@ -83,14 +93,28 @@ def add_assessment(course_id):
     if kind is None:
         abort(400)
     with get_storage() as planner:
-        # A reading assignment's form has no weight field, so it defaults to 0.
-        fields = {"title": form["title"], "date": form["date"],
-                  "weight": form.get("weight", 0), "estimated_hours": form["estimated_hours"]}
-        if not kind.has_deadline:  # exams and physical CATs also have times and a venue
-            fields.update(start=form["start"], end=form["end"], venue=form.get("venue", ""))
-        assessment = kind(**fields)
+        assessment = kind(**assessment_fields(form, kind))
         planner.get_course(course_id).add_assessments(assessment)
     return redirect(url_for("course_page", course_id=course_id, add=kind.__name__))
+
+
+@app.get("/courses/<course_id>/assessments/<assessment_id>/edit")
+def edit_assessment_page(course_id, assessment_id):
+    course = get_storage().load().get_course(course_id)
+    return render_template("edit_assessment.html", course=course,
+                           a=course.get_assessment(assessment_id))
+
+
+@app.post("/courses/<course_id>/assessments/<assessment_id>/edit")
+def edit_assessment(course_id, assessment_id):
+    form = request.form
+    with get_storage() as planner:
+        course = planner.get_course(course_id)
+        kind = type(course.get_assessment(assessment_id))
+        assessment = course.update_assessment(assessment_id, **assessment_fields(form, kind))
+        if form.get("score"):  # left blank: keep the mark as it is
+            assessment.record_score(form["score"], form.get("out_of") or 100)
+    return redirect(url_for("course_page", course_id=course_id))
 
 
 @app.post("/courses/<course_id>/assessments/<assessment_id>/score")

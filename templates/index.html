@@ -1,84 +1,317 @@
 {% extends "base.html" %}
+{% from "_assessment_form.html" import forms %}
 {% block styles %}
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+    .summary { margin: .45rem 0 0; color: var(--muted); }
+    .summary strong { color: var(--text); }
+
+    /* Stat cards */
+    .stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+    .stat { display: flex; flex-direction: column; gap: .35rem; }
     .stat-label { font-size: .8rem; font-weight: 600; color: var(--muted); }
-    .stat-value { display: block; font-size: 1.9rem; font-weight: 700; margin: .2rem 0 .5rem; }
-    .stat-value small { font-size: 1rem; color: var(--muted); font-weight: 500; }
+    .stat-value { font-size: 1.85rem; font-weight: 700; line-height: 1.15; }
+    .stat-value small { font-size: .95rem; color: var(--muted); font-weight: 500; }
+    .stat-value.text { font-size: 1.05rem; }
+    .stat .muted { font-size: .82rem; }
+    a.stat-value { color: var(--text); text-decoration: none; }
+    a.stat-value:hover { text-decoration: underline; }
+    .stat.alert { border-color: #f2c4c0; }
+    .stat.alert .stat-value { color: var(--red); }
+
+    /* Two-column rows */
+    .dash-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; margin-top: 2.25rem; }
+    .dash-grid > section { margin-top: 0; }
+    .panel { display: flex; flex-direction: column; }
+    .panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: .9rem; }
+    .panel-head a, .panel-head span { font-size: .85rem; }
+
+    /* Today timeline */
+    .timeline { list-style: none; margin: 0; padding: 0; }
+    .timeline li { display: grid; grid-template-columns: 6.6rem 4px 1fr auto; gap: .85rem; align-items: center; padding: .6rem 0; }
+    .timeline li + li { border-top: 1px solid var(--border); }
+    .timeline time { font-weight: 600; font-variant-numeric: tabular-nums; font-size: .92rem; }
+    .timeline .stripe { align-self: stretch; border-radius: 4px; background: #c9ccd6; }
+    .timeline .ClassSession .stripe { background: var(--mark-assignment); }
+    .timeline .SittingSlot .stripe { background: var(--mark-sitting); }
+    .timeline .StudyBlock .stripe { background: var(--mark-study); }
+    .timeline .what strong { display: block; font-size: .95rem; }
+    .timeline .what span { font-size: .82rem; color: var(--muted); }
+    .timeline .past { opacity: .5; }
+    .now-tag { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #fff; background: var(--primary); padding: .15rem .45rem; border-radius: 999px; }
+
+    /* Compact reminders */
+    .reminders.compact .reminder { padding: .65rem .8rem; box-shadow: none; font-size: .9rem; }
+
+    /* This week */
+    .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .5rem; }
+    .day { border-radius: 12px; padding: .7rem .6rem; background: var(--bg); display: flex; flex-direction: column; gap: .45rem; min-width: 0; }
+    .day.is-today { background: var(--primary-soft); }
+    .day-name { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    .day.is-today .day-name { color: var(--primary); }
+    .day-date { font-size: 1.15rem; font-weight: 700; line-height: 1; }
+    .bar-box { height: 64px; display: flex; align-items: flex-end; border-bottom: 1px solid #d5d8e2; }
+    .bar { width: 100%; max-width: 34px; margin: 0 auto; background: var(--mark-study); border-radius: 4px 4px 0 0; min-height: 0; }
+    .day-hours { font-size: .8rem; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+    .due-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .3rem; }
+    .due-list li { font-size: .76rem; line-height: 1.3; display: flex; gap: .35rem; align-items: baseline; min-width: 0; }
+    .due-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; display: inline-block; transform: translateY(-1px); }
+    .dot.assignment { background: var(--mark-assignment); }
+    .dot.online { background: var(--mark-online); }
+    .dot.sitting { background: var(--mark-sitting); }
+    .legend { display: flex; gap: 1rem; flex-wrap: wrap; font-size: .8rem; color: var(--muted); margin-top: .9rem; }
+    .legend .bar-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--mark-study); margin-right: .3rem; vertical-align: -1px; }
+
+    /* Coming up and recent marks */
+    .rows { list-style: none; margin: 0; padding: 0; }
+    .rows li + li { border-top: 1px solid var(--border); }
+    .rows a { display: grid; gap: .9rem; align-items: center; padding: .7rem 0; color: inherit; text-decoration: none; }
+    .rows a:hover strong { text-decoration: underline; }
+    .upcoming a { grid-template-columns: 3rem 1fr auto; }
+    .datebox { text-align: center; border-radius: 10px; background: var(--bg); padding: .3rem 0; line-height: 1.1; }
+    .datebox b { display: block; font-size: 1.1rem; }
+    .datebox span { font-size: .7rem; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+    .row-main strong { font-size: .95rem; }
+    .row-main .meta { display: block; font-size: .82rem; color: var(--muted); margin-top: .15rem; }
+    .row-side { text-align: right; font-size: .82rem; color: var(--muted); white-space: nowrap; }
+    .row-side b { display: block; color: var(--text); font-size: .95rem; }
+    .marks a { grid-template-columns: 4.2rem 1fr; }
+    .score { font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    /* Courses */
     .course-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
     .course-card { display: flex; flex-direction: column; gap: .6rem; color: inherit; text-decoration: none; transition: border-color .15s, transform .15s; }
     .course-card:hover { border-color: #c7cbf5; transform: translateY(-2px); }
     .course-card h3 { font-size: 1.05rem; }
     .grade { display: flex; align-items: baseline; gap: .5rem; margin-top: .25rem; }
     .grade strong { font-size: 2rem; }
+    .next-up { font-size: .85rem; padding: .55rem .7rem; border-radius: 9px; background: var(--bg); display: flex; gap: .4rem; align-items: baseline; }
     .add-card { border-style: dashed; box-shadow: none; display: flex; flex-direction: column; gap: .75rem; }
     .add-card input { width: 100%; }
-    @media (max-width: 640px) { .stats { grid-template-columns: 1fr 1fr; gap: .75rem; } .stat-value { font-size: 1.5rem; } }
+
+    @media (max-width: 960px) {
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stats .stat:last-child { grid-column: span 2; }
+      .dash-grid { grid-template-columns: 1fr; }
+      .week { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .stats { gap: .75rem; }
+      .stat-value { font-size: 1.45rem; }
+      .week { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .timeline li { grid-template-columns: 5.6rem 4px 1fr auto; gap: .6rem; }
+    }
 {% endblock %}
 {% block content %}
+{% set now = dashboard.now %}
 {% set reminders = dashboard.reminders() %}
+{% set alerts = reminders|rejectattr("level", "equalto", "study")|list %}
+{% set overdue = reminders|selectattr("level", "equalto", "overdue")|list|length %}
+{% set soon = alerts|length - overdue %}
+{% set wont_fit = dashboard.warnings|length %}
+{% set attention = alerts|length + wont_fit %}
 {% set done, total = dashboard.progress() %}
-{% set attention = reminders|rejectattr("level", "equalto", "study")|list|length %}
-{% set study_today = reminders|selectattr("level", "equalto", "study")|list|length %}
+{% set today_slots = dashboard.today() %}
+{% set week = dashboard.week() %}
+{% set week_hours = week|sum(attribute=1) %}
+{% set study_today = week[0][1] %}
+{% set average = dashboard.average_grade() %}
+{% set next_exam = dashboard.next_sitting() %}
 
 <div class="page-header">
   <div>
     <p class="eyebrow">{{ now.strftime("%A %d %B %Y") }}</p>
     <h1>{% if now.hour < 12 %}Good morning{% elif now.hour < 17 %}Good afternoon{% else %}Good evening{% endif %}</h1>
+    <p class="summary">
+      {% if attention %}<strong>{{ attention }}</strong> {{ "thing needs" if attention == 1 else "things need" }} your attention{% else %}Nothing needs your attention{% endif %}
+      · <strong>{{ study_today|hours }}</strong> of study planned today
+      · <strong>{{ week_hours|hours }}</strong> this week
+    </p>
   </div>
 </div>
 
 <div class="stats">
-  <div class="card">
+  <div class="card stat">
+    <span class="stat-label">Average grade</span>
+    <span class="stat-value">{{ "%.1f%%"|format(average) if average is not none else "—" }}</span>
+    <span class="muted">{{ "across courses with marks" if average is not none else "nothing marked yet" }}</span>
+  </div>
+  <div class="card stat">
     <span class="stat-label">Progress</span>
     <span class="stat-value">{{ done }} of {{ total }} <small>done</small></span>
     <div class="progress" role="img" aria-label="{{ done }} of {{ total }} assessments done">
       <span style="width: {{ (done / total * 100) if total else 0 }}%"></span>
     </div>
   </div>
-  <div class="card">
+  <div class="card stat">
     <span class="stat-label">Work left</span>
-    <span class="stat-value">{{ planner.remaining_hours()|hours }}</span>
-    <span class="muted small">estimated, across all courses</span>
+    {% set left = planner.remaining_hours() %}
+    <span class="stat-value">{{ "%g"|format(left) }} <small>{{ "hour" if left == 1 else "hours" }}</small></span>
+    <span class="muted">estimated, across all courses</span>
   </div>
-  <div class="card">
+  <div class="card stat {{ 'alert' if overdue }}">
     <span class="stat-label">Needs attention</span>
     <span class="stat-value">{{ attention }}</span>
-    <span class="muted small">overdue or due soon</span>
+    <span class="muted">{{ overdue }} overdue · {{ soon }} due soon{% if wont_fit %} · {{ wont_fit }} won't fit{% endif %}</span>
   </div>
-  <div class="card">
-    <span class="stat-label">Study today</span>
-    <span class="stat-value">{{ study_today }} <small>{{ "session" if study_today == 1 else "sessions" }}</small></span>
-    <a class="small" href="{{ url_for('schedule_page') }}">See the full plan →</a>
+  <div class="card stat">
+    <span class="stat-label">Next exam or CAT</span>
+    {% if next_exam %}
+    {% set course, exam = next_exam %}
+    <a class="stat-value text" href="{{ url_for('course_page', course_id=course.id) }}">{{ course.code }} {{ exam.title }}</a>
+    <span class="muted">{{ exam.when()|capitalize }}{% if exam.details() %} · {{ exam.details() }}{% endif %}</span>
+    {% else %}
+    <span class="stat-value text">None coming up</span>
+    <span class="muted">exams and physical CATs show here</span>
+    {% endif %}
   </div>
 </div>
 
-<section>
-  <h2 class="section-title">Reminders</h2>
-  {% if reminders or dashboard.warnings %}
-  <ul class="reminders">
-    {% for reminder in reminders %}
-    <li class="reminder {{ reminder.level }}">
-      <a href="{{ url_for('course_page', course_id=reminder.course.id) }}">{{ reminder.message() }}</a>
-      <span class="tag">{% if reminder.level == "overdue" %}Overdue{% elif reminder.level == "study" %}Study{% elif reminder.assessment.has_deadline %}Due soon{% else %}Coming up{% endif %}</span>
-    </li>
+<div class="dash-grid">
+  <section class="card panel">
+    <div class="panel-head">
+      <h2>Today</h2>
+      <a href="{{ url_for('schedule_page') }}">Full study plan →</a>
+    </div>
+    {% if today_slots %}
+    <ul class="timeline">
+      {% for slot in today_slots %}
+      {% set is_past = slot.end <= now.time() %}
+      {% set is_now = slot.start <= now.time() < slot.end %}
+      <li class="{{ slot.kind }} {{ 'past' if is_past }}">
+        <time>{{ slot.start.strftime("%H:%M") }}–{{ slot.end.strftime("%H:%M") }}</time>
+        <span class="stripe" aria-hidden="true"></span>
+        <span class="what">
+          <strong>{{ slot.label() }}</strong>
+          {% if slot.kind == "StudyBlock" %}<span>{{ slot.assessment.display_name }} · {{ slot.assessment.when(now.date()) }}</span>
+          {% elif slot.kind == "SittingSlot" %}<span>{{ slot.assessment.venue or "Venue not set" }} · {{ "%g"|format(slot.assessment.weight) }}% of the grade</span>
+          {% elif slot.kind == "ClassSession" %}<span>Class</span>
+          {% else %}<span>Commitment</span>{% endif %}
+        </span>
+        {% if is_now %}<span class="now-tag">Now</span>{% elif is_past %}<span class="sr-only">Finished</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">Nothing on your calendar today.</p>
+    {% endif %}
+  </section>
+
+  <section class="card panel">
+    <div class="panel-head"><h2>Reminders</h2></div>
+    {% if alerts or dashboard.warnings %}
+    <ul class="reminders compact">
+      {% for reminder in alerts %}
+      <li class="reminder {{ reminder.level }}">
+        <a href="{{ url_for('course_page', course_id=reminder.course.id) }}">{{ reminder.message() }}</a>
+        <span class="tag">{% if reminder.level == "overdue" %}Overdue{% elif reminder.assessment.has_deadline %}Due soon{% else %}Coming up{% endif %}</span>
+      </li>
+      {% endfor %}
+      {% for message in dashboard.warnings %}
+      <li class="reminder warning">
+        <a href="{{ url_for('schedule_page') }}">{{ message }}</a>
+        <span class="tag">Won't fit</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">You're on top of everything.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <div class="panel-head">
+    <h2>This week</h2>
+    <span class="muted">{{ week_hours|hours }} of study planned</span>
+  </div>
+  {% set busiest = [week|map(attribute=1)|max, 1]|max %}
+  <div class="week">
+    {% for day, hours, due in week %}
+    <div class="day {{ 'is-today' if loop.first }}">
+      <span class="day-name">{% if loop.first %}Today{% elif loop.index == 2 %}Tmrw{% else %}{{ day.strftime("%a") }}{% endif %}</span>
+      <span class="day-date">{{ day.day }}</span>
+      <div class="bar-box" title="{{ hours|hours }} of study planned on {{ day.strftime('%a %d %b') }}" aria-hidden="true">
+        <div class="bar" style="height: {{ (hours / busiest * 100)|round(1) }}%"></div>
+      </div>
+      <span class="day-hours">{{ hours|hours if hours else "No study" }}</span>
+      {% if due %}
+      <ul class="due-list">
+        {% for course, a in due %}
+        <li title="{{ course.code }} {{ a.title }} · {{ a.display_name }}{% if a.details() %} · {{ a.details() }}{% endif %}">
+          <i class="dot {{ forms[a.kind].theme }}" aria-hidden="true"></i>
+          <span>{{ a.start.strftime("%H:%M") ~ " " if not a.has_deadline and a.start }}{{ a.title }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
     {% endfor %}
-    {% for message in dashboard.warnings %}
-    <li class="reminder warning">
-      <a href="{{ url_for('schedule_page') }}">{{ message }}</a>
-      <span class="tag">Won't fit</span>
-    </li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p class="empty">Nothing needs your attention right now.</p>
-  {% endif %}
+  </div>
+  <div class="legend">
+    <span><i class="bar-key" aria-hidden="true"></i>Hours of study planned</span>
+    <span><i class="dot assignment" aria-hidden="true"></i> Assignment or reading due</span>
+    <span><i class="dot online" aria-hidden="true"></i> Online CAT due</span>
+    <span><i class="dot sitting" aria-hidden="true"></i> Exam or physical CAT</span>
+  </div>
 </section>
+
+<div class="dash-grid">
+  <section class="card panel">
+    <div class="panel-head"><h2>Coming up</h2></div>
+    {% set upcoming = dashboard.upcoming() %}
+    {% if upcoming %}
+    <ul class="rows upcoming">
+      {% for course, a in upcoming %}
+      <li>
+        <a href="{{ url_for('course_page', course_id=course.id) }}">
+          <span class="datebox"><b>{{ a.date.day }}</b><span>{{ a.date.strftime("%b") }}</span></span>
+          <span class="row-main">
+            <strong>{{ a.title }}</strong>
+            <span class="meta"><span class="kind-pill {{ forms[a.kind].theme }}">{{ a.display_name }}</span>
+              {{ course.code }} · {{ a.when(now.date()) }}{% if a.details() %} · {{ a.details() }}{% endif %}</span>
+          </span>
+          <span class="row-side">
+            <b>{{ "%g%%"|format(a.weight) if a.weight else "No weight" }}</b>
+            {{ a.estimated_hours|hours }}
+          </span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">Nothing coming up. Add work from a course page.</p>
+    {% endif %}
+  </section>
+
+  <section class="card panel">
+    <div class="panel-head"><h2>Recent marks</h2></div>
+    {% set marks = dashboard.recent_marks() %}
+    {% if marks %}
+    <ul class="rows marks">
+      {% for course, a in marks %}
+      <li>
+        <a href="{{ url_for('course_page', course_id=course.id) }}">
+          <span class="score">{{ "%.0f%%"|format(a.score) }}</span>
+          <span class="row-main">
+            <strong>{{ a.title }}</strong>
+            <span class="meta">{{ course.code }} · worth {{ "%g"|format(a.weight) }}% · earned {{ "%.1f"|format(a.score * a.weight / 100) }} of {{ "%g"|format(a.weight) }} points</span>
+          </span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">No marks yet. Add one from a course page.</p>
+    {% endif %}
+  </section>
+</div>
 
 <section>
   <h2 class="section-title">Courses</h2>
   <div class="course-grid">
     {% for course in planner.courses %}
     {% set grade = course.current_grade() %}
+    {% set next = course.upcoming(now.date())|first %}
     <a class="card course-card" href="{{ url_for('course_page', course_id=course.id) }}">
       <span><span class="chip">{{ course.code }}</span></span>
       <h3>{{ course.name }}</h3>
@@ -90,6 +323,12 @@
         <span style="width: {{ course.graded_weight() }}%"></span>
       </div>
       <span class="muted small">{{ course|length }} {{ "assessment" if course|length == 1 else "assessments" }} · {{ "%g"|format(course.graded_weight()) }}% graded · {{ course.remaining_hours()|hours }} left</span>
+      {% if next %}
+      <span class="next-up"><i class="dot {{ forms[next.kind].theme }}" aria-hidden="true"></i>
+        <span><strong>Next:</strong> {{ next.title }} · {{ next.when(now.date()) }}</span></span>
+      {% else %}
+      <span class="next-up muted">All work done</span>
+      {% endif %}
     </a>
     {% endfor %}
     <form class="card add-card" method="post" action="{{ url_for('add_course') }}">

@@ -164,6 +164,28 @@ class CourseTests(unittest.TestCase):
                                         GradedAssignment("B", "2026-12-21", 15, 1))
         self.assertEqual(len(self.course.assessments), 1)  # all or nothing
 
+    def test_update_assessment_changes_only_what_is_given(self):
+        essay = GradedAssignment("Essay", "2026-12-20", 20, 5)
+        essay.record_score(70)
+        self.course.add_assessments(essay)
+        updated = self.course.update_assessment(essay.id, title="Long essay", weight="25")
+        self.assertEqual((updated.title, updated.weight), ("Long essay", 25))
+        self.assertEqual((updated.id, updated.score, updated.date), (essay.id, 70, essay.date))
+        self.assertIs(self.course.get_assessment(essay.id), updated)
+
+    def test_bad_update_changes_nothing(self):
+        exam = Exam("Final", "2026-12-20", 60, 20, start="09:00", end="11:00")
+        essay = GradedAssignment("Essay", "2026-12-18", 30, 5)
+        self.course.add_assessments(exam, essay)
+        for changes in ({"weight": 50},                     # would make 110%
+                        {"title": ""},                      # empty title
+                        {"start": "12:00", "end": "11:00"}):  # ends before it starts
+            with self.subTest(changes=changes), self.assertRaises(ValidationError):
+                target = essay if "weight" in changes else exam
+                self.course.update_assessment(target.id, **changes)
+        self.assertEqual(self.course.assessments, [exam, essay])  # the same objects, untouched
+        self.assertEqual(essay.weight, 30)
+
     def test_len_counts_assessments(self):
         self.assertEqual(len(self.course), 0)
         self.course.add_assessments(GradedAssignment("Essay", "2026-12-20", 20, 5),

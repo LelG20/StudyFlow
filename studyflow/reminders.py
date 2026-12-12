@@ -1,6 +1,7 @@
 """Reminders shown on the dashboard, worked out fresh on every page load."""
 
 from abc import ABC, abstractmethod
+from datetime import timedelta
 
 from . import clock
 from .schedule import Scheduler
@@ -82,13 +83,27 @@ class StudyReminder(Reminder):
 
 
 class Dashboard:
-    """Collects today's reminders and workload warnings for the home page."""
+    """Everything the home page shows, worked out from the Planner at one moment.
+
+    The study plan is built once here and shared by every method below.
+    """
 
     def __init__(self, planner, now=None):
         self._planner = planner
-        now = now or clock.now()
-        self._today = now.date()
-        self._blocks, self._warnings = Scheduler(planner).build(now)
+        self._now = now or clock.now()
+        self._today = self._now.date()
+        scheduler = Scheduler(planner)
+        self._blocks, self._warnings = scheduler.build(self._now)
+        self._sittings = scheduler.sittings(self._today)
+
+    @property
+    def now(self):
+        return self._now
+
+    def _work(self):
+        """Every (course, assessment) pair, earliest first (sorted by Assessment.__lt__)."""
+        pairs = [(course, a) for course in self._planner.courses for a in course.assessments]
+        return sorted(pairs, key=lambda pair: pair[1])
 
     @property
     def warnings(self):
@@ -100,12 +115,53 @@ class Dashboard:
         work = self._planner.all_assessments()
         return sum(1 for a in work if a.is_done(self._today)), len(work)
 
+    def average_grade(self):
+        """The mean of the courses' current grades, or None if nothing is marked yet."""
+        grades = [c.current_grade() for c in self._planner.courses]
+        grades = [g for g in grades if g is not None]
+        return sum(grades) / len(grades) if grades else None
+
+    def next_sitting(self):
+        """(course, assessment) for the next exam or physical CAT not yet sat, or None."""
+        for course, a in self._work():
+            if not a.has_deadline and not a.is_done(self._today):
+                return course, a
+        return None
+
+    def today(self):
+        """Today's calendar in time order: timetabled classes and commitments, exams
+        being sat, and planned study. All are TimeSlots, so each shows itself with label()."""
+        slots = [s for s in self._planner.slots if s.day == self._today.weekday()]
+        slots += [s for s in self._sittings if s.date == self._today]
+        slots += [b for b in self._blocks if b.date == self._today]
+        return sorted(slots, key=lambda s: s.start)
+
+    def week(self, days=7):
+        """One (date, hours of study planned, [(course, assessment) on that day]) per day."""
+        work = [(c, a) for c, a in self._work() if not a.is_done(self._today)]
+        result = []
+        for offset in range(days):
+            day = self._today + timedelta(days=offset)
+            hours = sum(b.duration_hours for b in self._blocks if b.date == day)
+            result.append((day, hours, [(c, a) for c, a in work if a.date == day]))
+        return result
+
+    def upcoming(self, limit=8):
+        """The next unfinished work from today on, earliest first, as (course, assessment)."""
+        pairs = [(c, a) for c, a in self._work()
+                 if not a.is_done(self._today) and a.date >= self._today]
+        return pairs[:limit]
+
+    def recent_marks(self, limit=5):
+        """Marked work, most recent first, as (course, assessment)."""
+        marked = [(c, a) for c, a in self._work() if a.is_graded]
+        return marked[::-1][:limit]
+
     def reminders(self):
         """Overdue first, then due soon (both earliest date first), then today's study."""
         overdue, due_soon, study = [], [], []
         course_of = {}
-        pairs = [(course, a) for course in self._planner.courses for a in course.assessments]
-        for course, assessment in sorted(pairs, key=lambda pair: pair[1]):  # by Assessment.__lt__
+        for course, assessment in self._work():
             course_of[assessment.id] = course
             if assessment.is_overdue(self._today):
                 overdue.append(OverdueReminder(assessment, course))

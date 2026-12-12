@@ -82,8 +82,10 @@ property (+name); properties are left out for readability."
         -_assessments: list~Assessment~
         +#95;#95;init#95;#95;(code, name, course_id=None)
         +add_assessments(*assessments)
+        +update_assessment(assessment_id, **changes) Assessment
         +get_assessment(assessment_id) Assessment
         +remove_assessment(assessment_id)
+        +upcoming(today=None) list~Assessment~
         +total_weight() float
         +graded_weight() float
         +current_grade() float
@@ -200,16 +202,26 @@ property (+name); properties are left out for readability."
 
     class Dashboard {
         -_planner: Planner
+        -_now: datetime
         -_today: date
         -_blocks: list~StudyBlock~
+        -_sittings: list~SittingSlot~
         -_warnings: list~str~
         +#95;#95;init#95;#95;(planner, now=None)
         +progress() tuple
+        +average_grade() float
+        +next_sitting() tuple
+        +today() list~TimeSlot~
+        +week(days=7) list
+        +upcoming(limit=8) list
+        +recent_marks(limit=5) list
         +reminders() list~Reminder~
+        -_work() list
     }
     Dashboard --> "1" Planner : reads
     Dashboard ..> Scheduler : uses
     Dashboard ..> Reminder : creates
+    Dashboard ..> TimeSlot : shows today's
 
     %% ---------- Saving ----------
     class Storage {

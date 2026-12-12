@@ -33,7 +33,7 @@ Students can forget or lose track of assignments for many reasons, including com
 |---|---|---|
 | ![Dashboard](docs/screenshots/dashboard.png) | ![Course page](docs/screenshots/course.png) | ![Study schedule](docs/screenshots/schedule.png) |
 
-More in `docs/screenshots/`: each add form (`add-*.png`) and a phone-sized dashboard.
+More in `docs/screenshots/`: each add form (`add-*.png`), the edit form (`edit.png`) and a phone-sized dashboard.
 
 ## Run it locally
 

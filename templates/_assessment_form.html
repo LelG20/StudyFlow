@@ -1,0 +1,38 @@
+{# Shared by the add form (course.html) and the edit form (edit_assessment.html).
+   One entry per kind of assessment: its wording and colour theme.
+   Exams and physical CATs work the same way, so their forms match. #}
+{% set assignment_choices = [("GradedAssignment", "Graded"), ("ReadingAssignment", "Reading")] %}
+{% set cat_choices = [("OnlineCAT", "Online"), ("PhysicalCAT", "Physical")] %}
+{% set forms = {
+  "GradedAssignment": {"theme": "assignment", "choices": assignment_choices, "button": "assignment",
+      "intro": "Work you hand in by a due date and get marked on.",
+      "placeholder": "e.g. Lab report 2", "date": "Due date", "weighted": true, "hours": "Hours of work"},
+  "ReadingAssignment": {"theme": "assignment", "choices": assignment_choices, "button": "reading",
+      "intro": "Reading set for class. It doesn't count toward your grade, but its time is planned in your schedule.",
+      "placeholder": "e.g. Read chapter 4", "date": "Read by", "weighted": false, "hours": "Hours of reading"},
+  "OnlineCAT": {"theme": "online", "choices": cat_choices, "button": "CAT",
+      "intro": "Done online in your own time and submitted by a due date.",
+      "placeholder": "e.g. CAT 1", "date": "Submit by", "weighted": true, "hours": "Hours of work"},
+  "PhysicalCAT": {"theme": "sitting", "choices": cat_choices, "button": "CAT",
+      "intro": "Sat in class on a set day, just like an exam. Your revision is planned before it.",
+      "placeholder": "e.g. CAT 2", "date": "Sitting on", "weighted": true, "hours": "Hours of revision", "sitting": true},
+  "Exam": {"theme": "sitting", "choices": none, "button": "exam",
+      "intro": "Sat on a set day. Your revision is planned before it.",
+      "placeholder": "e.g. Final exam", "date": "Sitting on", "weighted": true, "hours": "Hours of revision", "sitting": true},
+} %}
+
+{# The inputs for one kind. Pass `a` (an assessment) to fill them in for editing. #}
+{% macro fields(kind, a=none) %}
+{% set f = forms[kind] %}
+<label class="grow">Title <input name="title" placeholder="{{ f.placeholder }}" value="{{ a.title if a }}" required></label>
+<label>{{ f.date }} <input type="date" name="date" value="{{ a.date.isoformat() if a }}" required></label>
+{% if f.sitting %}
+<label>Starts <input type="time" name="start" value="{{ a.start.strftime('%H:%M') if a and a.start }}" required></label>
+<label>Ends <input type="time" name="end" value="{{ a.end.strftime('%H:%M') if a and a.end }}" required></label>
+<label>Venue <input class="venue" name="venue" placeholder="e.g. LT2" value="{{ a.venue if a }}"></label>
+{% endif %}
+{% if f.weighted %}
+<label>Weight (%) <input class="short" type="number" name="weight" min="0" max="100" step="any" value="{{ '%g'|format(a.weight) if a }}" required></label>
+{% endif %}
+<label>{{ f.hours }} <input class="short" type="number" name="estimated_hours" min="0" step="any" value="{{ '%g'|format(a.estimated_hours) if a }}" required></label>
+{% endmacro %}

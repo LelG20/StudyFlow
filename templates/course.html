@@ -11,49 +11,16 @@
     .title-cell strong { display: block; }
     .score-form { display: flex; align-items: center; gap: .35rem; }
     .score-form input { width: 4.5rem; padding: .35rem .5rem; }
-    .kind-pill { display: inline-block; font-size: .72rem; font-weight: 600; padding: .1rem .45rem; border-radius: 6px; }
-    .kind-pill.assignment { background: var(--primary-soft); color: var(--primary); }
-    .kind-pill.online { background: #e0f4f4; color: #0f766e; }
-    .kind-pill.sitting { background: var(--amber-soft); color: var(--amber); }
     .tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
     .tabs a { padding: .55rem 1rem; text-decoration: none; color: var(--muted); font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -1px; }
     .tabs a[aria-current="page"] { color: var(--text); border-bottom-color: var(--primary); }
-    .add-form { border-top: 4px solid var(--primary); }
-    .add-form.online { border-top-color: #0f766e; }
-    .add-form.sitting { border-top-color: #e3a008; }
-    .add-form.online .btn-primary { background: #0f766e; }
-    .add-form.sitting .btn-primary { background: #b45309; }
-    .add-form input.venue { width: 6.5rem; }
-    .add-form input[type="time"] { width: 7.5rem; }
-    .add-form .grow { min-width: 10rem; }
-    .form-intro { margin: 0 0 1rem; color: var(--muted); }
     .segmented { display: inline-flex; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 3px; margin-bottom: .9rem; }
     .segmented a { padding: .35rem .9rem; border-radius: 7px; text-decoration: none; color: var(--muted); font-weight: 600; font-size: .9rem; }
     .segmented a[aria-current="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
     .danger-zone { margin-top: 2.5rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 {% endblock %}
 {% block content %}
-{# One entry per kind of assessment: the add form's wording, and a colour theme.
-   Exams and physical CATs work the same way, so their forms match. #}
-{% set assignment_choices = [("GradedAssignment", "Graded"), ("ReadingAssignment", "Reading")] %}
-{% set cat_choices = [("OnlineCAT", "Online"), ("PhysicalCAT", "Physical")] %}
-{% set forms = {
-  "GradedAssignment": {"theme": "assignment", "choices": assignment_choices, "button": "assignment",
-      "intro": "Work you hand in by a due date and get marked on.",
-      "placeholder": "e.g. Lab report 2", "date": "Due date", "weighted": true, "hours": "Hours of work"},
-  "ReadingAssignment": {"theme": "assignment", "choices": assignment_choices, "button": "reading",
-      "intro": "Reading set for class. It doesn't count toward your grade, but its time is planned in your schedule.",
-      "placeholder": "e.g. Read chapter 4", "date": "Read by", "weighted": false, "hours": "Hours of reading"},
-  "OnlineCAT": {"theme": "online", "choices": cat_choices, "button": "CAT",
-      "intro": "Done online in your own time and submitted by a due date.",
-      "placeholder": "e.g. CAT 1", "date": "Submit by", "weighted": true, "hours": "Hours of work"},
-  "PhysicalCAT": {"theme": "sitting", "choices": cat_choices, "button": "CAT",
-      "intro": "Sat in class on a set day, just like an exam. Your revision is planned before it.",
-      "placeholder": "e.g. CAT 2", "date": "Sitting on", "weighted": true, "hours": "Hours of revision", "sitting": true},
-  "Exam": {"theme": "sitting", "choices": none, "button": "exam",
-      "intro": "Sat on a set day. Your revision is planned before it.",
-      "placeholder": "e.g. Final exam", "date": "Sitting on", "weighted": true, "hours": "Hours of revision", "sitting": true},
-} %}
+{% from "_assessment_form.html" import forms, fields %}
 {% set grade = course.current_grade() %}
 {% set graded = course.graded_weight() %}
 {% set planned = course.total_weight() %}
@@ -126,6 +93,7 @@
           {% endif %}
         </td>
         <td class="actions">
+          <a class="btn btn-secondary btn-small" href="{{ url_for('edit_assessment_page', course_id=course.id, assessment_id=a.id) }}">Edit</a>
           {% if a.has_deadline and not a.is_done() %}
           <form class="inline" method="post"
                 action="{{ url_for('complete_assessment', course_id=course.id, assessment_id=a.id) }}">
@@ -171,17 +139,7 @@
     <p class="form-intro">{{ f.intro }}</p>
     <input type="hidden" name="kind" value="{{ adding }}">
     <div class="form-grid">
-      <label class="grow">Title <input name="title" placeholder="{{ f.placeholder }}" required></label>
-      <label>{{ f.date }} <input type="date" name="date" required></label>
-      {% if f.sitting %}
-      <label>Starts <input type="time" name="start" required></label>
-      <label>Ends <input type="time" name="end" required></label>
-      <label>Venue <input class="venue" name="venue" placeholder="e.g. LT2"></label>
-      {% endif %}
-      {% if f.weighted %}
-      <label>Weight (%) <input class="short" type="number" name="weight" min="0" max="100" step="any" required></label>
-      {% endif %}
-      <label>{{ f.hours }} <input class="short" type="number" name="estimated_hours" min="0" step="any" required></label>
+      {{ fields(adding) }}
       <button class="btn-primary">Add {{ f.button }}</button>
     </div>
   </form>

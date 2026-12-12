@@ -50,11 +50,29 @@ class Course:
 
         All or nothing: if the new total weight would pass 100%, none are added.
         """
-        new_total = self.total_weight() + sum(a.weight for a in assessments)
+        self._check_total(self.total_weight() + sum(a.weight for a in assessments))
+        self._assessments.extend(assessments)
+
+    def update_assessment(self, assessment_id, **changes):
+        """Change some of an assessment's details, e.g. update_assessment(id, weight=30).
+
+        All or nothing: a new object is built from the old one's saved data plus the
+        changes, so its constructor checks every field before anything is replaced.
+        Kind, id, mark and "done" stay the same. Returns the updated assessment.
+        """
+        old = self.get_assessment(assessment_id)
+        data = old.to_dict()
+        data.update(changes)
+        new = Assessment.from_dict(data)
+        self._check_total(self.total_weight() - old.weight + new.weight)
+        # index() finds `old` by identity, because Assessment has no __eq__.
+        self._assessments[self._assessments.index(old)] = new
+        return new
+
+    def _check_total(self, new_total):
         if new_total > 100:
             raise ValidationError(
                 f"{self._code} would add up to {new_total:g}%; the limit is 100%.")
-        self._assessments.extend(assessments)
 
     def get_assessment(self, assessment_id):
         for assessment in self._assessments:
@@ -66,6 +84,10 @@ class Course:
         self._assessments.remove(self.get_assessment(assessment_id))
 
     # ---- Grade calculations ----
+
+    def upcoming(self, today=None):
+        """Unfinished work, earliest first (sorted() uses Assessment.__lt__)."""
+        return sorted(a for a in self._assessments if not a.is_done(today))
 
     def total_weight(self):
         return sum(a.weight for a in self._assessments)

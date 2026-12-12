@@ -96,6 +96,25 @@ class WebAppTests(unittest.TestCase):
         page = self.client.get("/schedule").get_data(as_text=True)
         self.assertIn("Exam: Final", page)  # exams show in the study plan too
 
+    def test_edit_assessment_and_correct_mark(self):
+        course_url = self.add_course()
+        self.client.post(course_url + "/assessments", data={
+            "kind": "Exam", "title": "Midterm", "date": "2026-12-01", "start": "09:00",
+            "end": "11:00", "venue": "LT2", "weight": "30", "estimated_hours": "10"})
+        page = self.client.get(course_url).get_data(as_text=True)
+        edit_url = re.search(r'href="([^"]+/edit)"', page).group(1)
+        form = self.client.get(edit_url).get_data(as_text=True)
+        self.assertIn('value="LT2"', form)  # the form starts filled in
+        self.client.post(edit_url, data={
+            "title": "Midterm exam", "date": "2026-12-01", "start": "09:00", "end": "11:30",
+            "venue": "Main Hall", "weight": "35", "estimated_hours": "10",
+            "score": "45", "out_of": "50"})
+        page = self.client.get(course_url).get_data(as_text=True)
+        self.assertIn("Midterm exam", page)
+        self.assertIn("09:00–11:30 in Main Hall", page)
+        self.assertIn("35%", page)
+        self.assertIn("90.0%", page)
+
     def test_unknown_course_is_404(self):
         self.assertEqual(self.client.get("/courses/nope").status_code, 404)
 
