@@ -19,7 +19,7 @@ from abc import ABC, abstractmethod
 
 from . import clock
 from .errors import ValidationError
-from .validation import require_date, require_number, require_text
+from .validation import require_date, require_number, require_text, require_time
 
 
 def relative_day(days):
@@ -68,6 +68,10 @@ class Assessment(ABC):
     @abstractmethod
     def when(self, today=None):
         """Its date in words, e.g. "due tomorrow" or "in 3 days"."""
+
+    def details(self):
+        """Extra facts shown next to the date: Sitting adds its time and venue."""
+        return ""
 
     def is_done(self, today=None):
         """Finished, so it needs no more work. Sitting overrides this."""
@@ -179,14 +183,19 @@ class Assessment(ABC):
 
     @staticmethod
     def from_dict(data):
-        """Rebuild the right subclass from saved data."""
+        """Rebuild the right subclass from saved data.
+
+        Each class's constructor takes the same names its to_dict() writes, so the
+        saved fields are passed straight in as keyword arguments.
+        """
+        fields = dict(data)
+        kind = fields.pop("kind")
+        fields["assessment_id"] = fields.pop("id")
         # Files saved before the kinds were split used "Assignment", "Quiz" and "due_date".
-        kind = _OLD_KIND_NAMES.get(data["kind"], data["kind"])
-        cls = ASSESSMENT_KINDS[kind]
-        return cls(title=data["title"], date=data.get("date") or data["due_date"],
-                   weight=data["weight"], estimated_hours=data["estimated_hours"],
-                   score=data["score"], completed=data["completed"],
-                   assessment_id=data["id"])
+        kind = _OLD_KIND_NAMES.get(kind, kind)
+        if "due_date" in fields:
+            fields["date"] = fields.pop("due_date")
+        return ASSESSMENT_KINDS[kind](**fields)
 
     # ---- Readable text versions of the object ----
 
@@ -208,12 +217,57 @@ class Coursework(Assessment):
 
 class Sitting(Assessment):
     """Work you sit on a set day, like an exam. It isn't handed in, so it's
-    never "due" or "overdue": once the day has passed, it's done."""
+    never "due" or "overdue": once the day has passed, it's done.
+
+    It also has a start and end time and a venue. They are optional only so
+    data saved before they existed still loads; the web form asks for the times.
+    """
 
     has_deadline = False
 
+    def __init__(self, title, date, weight, estimated_hours,
+                 start=None, end=None, venue="", **kwargs):
+        super().__init__(title, date, weight, estimated_hours, **kwargs)  # the shared fields
+        if (start is None) != (end is None):
+            raise ValidationError("Give both a start and an end time, or neither.")
+        if start is not None:
+            start, end = require_time(start, "Start"), require_time(end, "End")
+            if end <= start:
+                raise ValidationError("End time must be after the start time.")
+        self._start = start
+        self._end = end
+        self._venue = str(venue or "").strip()
+
+    @property
+    def start(self):
+        return self._start
+
+    @property
+    def end(self):
+        return self._end
+
+    @property
+    def venue(self):
+        return self._venue
+
     def when(self, today=None):
         return relative_day(self.days_until(today))
+
+    def details(self):
+        """e.g. "09:00–11:00 in LT2"."""
+        parts = []
+        if self._start:
+            parts.append(f"{self._start:%H:%M}–{self._end:%H:%M}")
+        if self._venue:
+            parts.append(f"in {self._venue}")
+        return " ".join(parts)
+
+    def to_dict(self):
+        data = super().to_dict()  # the parent saves the shared fields
+        data["start"] = self._start.isoformat(timespec="minutes") if self._start else None
+        data["end"] = self._end.isoformat(timespec="minutes") if self._end else None
+        data["venue"] = self._venue
+        return data
 
     def is_done(self, today=None):
         # Overrides Assessment.is_done(), then adds to the parent's answer.

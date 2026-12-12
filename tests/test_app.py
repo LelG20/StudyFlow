@@ -27,7 +27,7 @@ class WebAppTests(unittest.TestCase):
         course_url = self.add_course()
         self.client.post(course_url + "/assessments", data={
             "kind": "Exam", "title": "Midterm", "date": "2026-12-01",  # already sat
-            "weight": "30", "estimated_hours": "10"})
+            "start": "09:00", "end": "11:00", "weight": "30", "estimated_hours": "10"})
         page = self.client.get(course_url).get_data(as_text=True)
         self.assertIn("Midterm", page)
         self.assertIn("nothing graded yet", page)
@@ -85,12 +85,15 @@ class WebAppTests(unittest.TestCase):
             "kind": "ReadingAssignment", "title": "Chapter 4", "date": later,
             "estimated_hours": "2"})
         self.client.post(course_url + "/assessments", data={
-            "kind": "Exam", "title": "Final", "date": later,
-            "weight": "50", "estimated_hours": "10"})
+            "kind": "Exam", "title": "Final", "date": later, "start": "09:00",
+            "end": "11:00", "venue": "LT2", "weight": "50", "estimated_hours": "10"})
         page = self.client.get(course_url).get_data(as_text=True)
         self.assertIn("Not marked", page)        # the reading
         self.assertIn("After you sit it", page)  # the exam: no mark yet
+        self.assertIn("09:00–11:00 in LT2", page)
         self.assertEqual(page.count("Mark done"), 1)  # only the reading can be handed in
+        page = self.client.get("/schedule").get_data(as_text=True)
+        self.assertIn("Exam: Final", page)  # exams show in the study plan too
 
     def test_unknown_course_is_404(self):
         self.assertEqual(self.client.get("/courses/nope").status_code, 404)

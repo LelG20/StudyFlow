@@ -79,6 +79,22 @@ class AssessmentTests(unittest.TestCase):
                 self.assertTrue(sitting.is_done(TODAY))
                 self.assertFalse(sitting.is_done(date(2026, 11, 30)))  # the day before
 
+    def test_sitting_times_and_venue(self):
+        exam = Exam("Final", "2026-12-20", 50, 20, start="09:00", end="11:00", venue=" LT2 ")
+        self.assertEqual(exam.details(), "09:00–11:00 in LT2")
+        copy = Assessment.from_dict(exam.to_dict())
+        self.assertEqual((copy.start, copy.end, copy.venue), (exam.start, exam.end, "LT2"))
+        self.assertEqual(Exam("Final", "2026-12-20", 50, 20).details(), "")  # times are optional
+        self.assertEqual(GradedAssignment("Essay", "2026-12-20", 20, 5).details(), "")
+
+    def test_bad_sitting_times_are_rejected(self):
+        bad = [{"start": "11:00", "end": "09:00"},  # ends before it starts
+               {"start": "09:00"},                  # no end time
+               {"start": "9am", "end": "11:00"}]    # not a time
+        for times in bad:
+            with self.subTest(times=times), self.assertRaises(ValidationError):
+                PhysicalCAT("CAT 2", "2026-12-20", 10, 3, **times)
+
     def test_when_wording_depends_on_kind(self):
         # Coursework is "due"; a sitting just happens on its day.
         self.assertEqual(GradedAssignment("Essay", "2026-12-11", 20, 5).when(TODAY), "due tomorrow")

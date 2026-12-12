@@ -22,6 +22,7 @@ property (+name); properties are left out for readability."
         +#95;#95;init#95;#95;(title, date, weight, estimated_hours, score=None, completed=False, assessment_id=None)
         +reminder_days()* int
         +when(today=None)* str
+        +details() str
         +is_done(today=None) bool
         #_check_weight(weight)
         +record_score(score, out_of=100)
@@ -38,8 +39,14 @@ property (+name); properties are left out for readability."
     }
     class Sitting {
         <<abstract>>
+        -_start: time
+        -_end: time
+        -_venue: str
+        +#95;#95;init#95;#95;(title, date, weight, estimated_hours, start=None, end=None, venue="", **kwargs)
         +when(today=None) str
+        +details() str
         +is_done(today=None) bool
+        +to_dict() dict
     }
     class GradedAssignment {
         +reminder_days() int
@@ -132,11 +139,19 @@ property (+name); properties are left out for readability."
         +#95;#95;init#95;#95;(on_date, start, end, assessment)
         +label() str
     }
+    class SittingSlot {
+        -_date: date
+        -_assessment: Sitting
+        +#95;#95;init#95;#95;(sitting)
+        +label() str
+    }
     TimeSlot <|-- WeeklySlot
     TimeSlot <|-- StudyBlock
+    TimeSlot <|-- SittingSlot
     WeeklySlot <|-- ClassSession
     WeeklySlot <|-- Commitment
     StudyBlock "0..*" o-- "1" Assessment : studies for
+    SittingSlot "0..1" o-- "1" Sitting : time it is sat
 
     class Scheduler {
         +MIN_BLOCK_MINUTES: int$
@@ -146,10 +161,12 @@ property (+name); properties are left out for readability."
         -_daily_limit: int
         +#95;#95;init#95;#95;(planner, day_start=08:00, day_end=21:00, daily_limit_hours=3)
         +build(now=None) tuple
+        +sittings(today=None) list~SittingSlot~
         -_longest_free_gap(day, blocks, not_before=0) tuple
     }
     Scheduler --> "1" Planner : reads
     Scheduler ..> StudyBlock : creates
+    Scheduler ..> SittingSlot : creates
 
     %% ---------- Reminders ----------
     class Reminder {
@@ -244,6 +261,7 @@ property (+name); properties are left out for readability."
     style ClassSession fill:#e3f2fd,stroke:#1565c0
     style Commitment fill:#e3f2fd,stroke:#1565c0
     style StudyBlock fill:#e3f2fd,stroke:#1565c0
+    style SittingSlot fill:#e3f2fd,stroke:#1565c0
     style Scheduler fill:#e3f2fd,stroke:#1565c0
     style Reminder fill:#fff3e0,stroke:#e65100
     style OverdueReminder fill:#fff3e0,stroke:#e65100

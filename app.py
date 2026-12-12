@@ -84,9 +84,11 @@ def add_assessment(course_id):
         abort(400)
     with get_storage() as planner:
         # A reading assignment's form has no weight field, so it defaults to 0.
-        assessment = kind(title=form["title"], date=form["date"],
-                          weight=form.get("weight", 0),
-                          estimated_hours=form["estimated_hours"])
+        fields = {"title": form["title"], "date": form["date"],
+                  "weight": form.get("weight", 0), "estimated_hours": form["estimated_hours"]}
+        if not kind.has_deadline:  # exams and physical CATs also have times and a venue
+            fields.update(start=form["start"], end=form["end"], venue=form.get("venue", ""))
+        assessment = kind(**fields)
         planner.get_course(course_id).add_assessments(assessment)
     return redirect(url_for("course_page", course_id=course_id, add=kind.__name__))
 
@@ -116,8 +118,11 @@ def delete_assessment(course_id, assessment_id):
 @app.get("/schedule")
 def schedule_page():
     planner = get_storage().load()
-    blocks, warnings = Scheduler(planner).build()
-    return render_template("schedule.html", planner=planner, blocks=blocks,
+    scheduler = Scheduler(planner)
+    blocks, warnings = scheduler.build()
+    # Study blocks and exams share one agenda, in time order.
+    agenda = sorted(blocks + scheduler.sittings(), key=lambda slot: (slot.date, slot.start))
+    return render_template("schedule.html", planner=planner, agenda=agenda,
                            warnings=warnings, days=DAY_NAMES, today=clock.today())
 
 

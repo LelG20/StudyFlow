@@ -78,6 +78,16 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual((blocks[0].date, blocks[0].start, blocks[0].end),
                          (MONDAY, time(10), time(12)))
 
+    def test_study_avoids_exam_times(self):
+        # A Monday exam from 08:00 to 15:00: the essay goes after it, not over it.
+        exam = Exam("Midterm", "2026-12-14", 30, 0, start="08:00", end="15:00", venue="LT2")
+        self.course.add_assessments(exam, GradedAssignment("Essay", "2026-12-16", 20, 2))
+        blocks, _ = self.plan()
+        self.assertEqual((blocks[0].date, blocks[0].start), (MONDAY, time(15)))
+        [slot] = Scheduler(self.planner).sittings(MONDAY)
+        self.assertEqual(slot.label(), "Exam: Midterm")
+        self.assertIs(slot.assessment, exam)
+
     def test_work_is_spread_and_done_the_day_before(self):
         # 7 hours, due Thursday: 3h Mon, 3h Tue, 1h Wed.
         self.course.add_assessments(GradedAssignment("Essay", "2026-12-17", 20, 7))

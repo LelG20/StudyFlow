@@ -6,6 +6,7 @@
     .day-card h3 .muted { font-weight: 500; font-size: .85rem; }
     .block { display: grid; grid-template-columns: 7.5rem 1fr auto; gap: 1rem; align-items: center; padding: .7rem .9rem; border-radius: 10px; background: var(--blue-soft); }
     .block + .block { margin-top: .5rem; }
+    .block.SittingSlot { background: var(--amber-soft); color: var(--amber); border: 1px solid #f3d9a6; }
     .block time { font-weight: 600; font-variant-numeric: tabular-nums; }
     .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: .5rem; }
     .week-day { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: .6rem; min-height: 8rem; }
@@ -39,20 +40,26 @@
 
 <section>
   <h2 class="section-title">Study plan</h2>
-  {% if blocks %}
+  {% if agenda %}
   <div class="agenda">
-    {% for day, day_blocks in blocks|groupby("date") %}
+    {% for day, day_blocks in agenda|groupby("date") %}
     {% set offset = (day - today).days %}
     <div class="card day-card">
       <h3>
         <span>{% if offset == 0 %}Today{% elif offset == 1 %}Tomorrow{% else %}{{ day.strftime("%A") }}{% endif %}</span>
-        <span class="muted">{{ day.strftime("%a %d %b") }} · {{ day_blocks|sum(attribute="duration_hours")|hours }}</span>
+        {% set study_hours = day_blocks|selectattr("kind", "equalto", "StudyBlock")|sum(attribute="duration_hours") %}
+        <span class="muted">{{ day.strftime("%a %d %b") }}{% if study_hours %} · {{ study_hours|hours }} of study{% endif %}</span>
       </h3>
       {% for block in day_blocks %}
-      <div class="block">
+      <div class="block {{ block.kind }}">
         <time>{{ block.start.strftime("%H:%M") }}–{{ block.end.strftime("%H:%M") }}</time>
+        {% if block.kind == "SittingSlot" %}
+        <span><strong>{{ block.label() }}</strong></span>
+        <span class="small">{{ block.assessment.venue }}</span>
+        {% else %}
         <span><strong>{{ block.label() }}</strong> <span class="kind">{{ block.assessment.display_name }}</span></span>
         <span class="muted small">{{ "due" if block.assessment.has_deadline else "sitting on" }} {{ block.assessment.date.strftime("%a %d %b") }}</span>
+        {% endif %}
       </div>
       {% endfor %}
     </div>

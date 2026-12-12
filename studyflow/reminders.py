@@ -58,10 +58,13 @@ class DueSoonReminder(Reminder):
     level = "soon"
 
     def message(self, today=None):
-        when = self._assessment.when(today)
+        text = f"{self.name()} is {self._assessment.when(today)}"
         if self._assessment.days_until(today) > 1:
-            return f"{self.name()} is {when} ({self._assessment.date:%a %d %b})."
-        return f"{self.name()} is {when}."
+            text += f" ({self._assessment.date:%a %d %b})"
+        details = self._assessment.details()  # an exam's time and venue, or ""
+        if details:
+            text += f", {details}"
+        return text + "."
 
 
 class StudyReminder(Reminder):

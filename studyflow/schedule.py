@@ -139,6 +139,29 @@ class StudyBlock(TimeSlot):
         return f"Study: {self._assessment.title}"
 
 
+class SittingSlot(TimeSlot):
+    """The time an exam or physical CAT is sat. Study is never planned over it.
+
+    Built from a Sitting that has times, and rebuilt each time like StudyBlock.
+    """
+
+    def __init__(self, sitting):
+        super().__init__(sitting.date.weekday(), sitting.start, sitting.end)
+        self._date = sitting.date
+        self._assessment = sitting
+
+    @property
+    def date(self):
+        return self._date
+
+    @property
+    def assessment(self):
+        return self._assessment
+
+    def label(self):
+        return f"{self._assessment.display_name}: {self._assessment.title}"
+
+
 WEEKLY_SLOT_KINDS = {cls.__name__: cls for cls in (ClassSession, Commitment)}
 
 
@@ -147,7 +170,8 @@ class Scheduler:
 
     Rules, in order:
     1. Work with the earliest due date is planned first.
-    2. Study happens between day_start and day_end, outside classes and commitments.
+    2. Study happens between day_start and day_end, outside classes, commitments
+       and the times exams and physical CATs are sat.
     3. Each assessment gets at most one session a day, of up to daily_limit_hours,
        so work is spread out. It must be finished the day before it is due.
        Today, nothing is planned before the current time (rounded up to 15 minutes).
@@ -199,12 +223,19 @@ class Scheduler:
         blocks.sort(key=lambda b: (b.date, b.start))
         return blocks, warnings
 
+    def sittings(self, today=None):
+        """A SittingSlot for each exam or physical CAT with times, from today on."""
+        today = today or clock.today()
+        return [SittingSlot(a) for a in self._planner.all_assessments()
+                if not a.has_deadline and a.start and a.date >= today]
+
     def _longest_free_gap(self, day, blocks, not_before=0):
         """Longest free (start, end) in minutes on `day`, starting no earlier than
         `not_before`, or None if every gap is under 30 minutes. A tie goes to the
         earlier gap."""
         busy = [s for s in self._planner.slots if s.day == day.weekday()]
         busy += [b for b in blocks if b.date == day]
+        busy += [s for s in self.sittings(day) if s.date == day]  # exams on this day
         gaps = []
         cursor = max(self._day_start, not_before)
         for slot in sorted(busy, key=lambda s: s.start):
