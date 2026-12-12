@@ -1,5 +1,9 @@
 {% extends "base.html" %}
+{% block title %}Not found · StudyFlow{% endblock %}
 {% block content %}
-<p class="flash">{{ message }}</p>
-<p><a href="{{ url_for('index') }}">Back to courses</a></p>
+<div class="card" style="max-width: 32rem; margin: 3rem auto; text-align: center">
+  <h1>Not found</h1>
+  <p class="muted">{{ message }}</p>
+  <a class="btn btn-primary" href="{{ url_for('index') }}">Back to the dashboard</a>
+</div>
 {% endblock %}

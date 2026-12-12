@@ -3,6 +3,14 @@ Keep track of all your assignments and their weight on your grade.
 
 A Python web app (Flask) built for BIT223 Object Oriented Programming I.
 
+## Screenshots
+
+| Dashboard | Course | Study schedule |
+|---|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Course page](docs/screenshots/course.png) | ![Study schedule](docs/screenshots/schedule.png) |
+
+More in `docs/screenshots/`, including a phone-sized dashboard.
+
 ## Run it locally
 
 ```bash

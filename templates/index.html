@@ -1,55 +1,104 @@
 {% extends "base.html" %}
+{% block styles %}
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+    .stat-label { font-size: .8rem; font-weight: 600; color: var(--muted); }
+    .stat-value { display: block; font-size: 1.9rem; font-weight: 700; margin: .2rem 0 .5rem; }
+    .stat-value small { font-size: 1rem; color: var(--muted); font-weight: 500; }
+    .course-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+    .course-card { display: flex; flex-direction: column; gap: .6rem; color: inherit; text-decoration: none; transition: border-color .15s, transform .15s; }
+    .course-card:hover { border-color: #c7cbf5; transform: translateY(-2px); }
+    .course-card h3 { font-size: 1.05rem; }
+    .grade { display: flex; align-items: baseline; gap: .5rem; margin-top: .25rem; }
+    .grade strong { font-size: 2rem; }
+    .add-card { border-style: dashed; box-shadow: none; display: flex; flex-direction: column; gap: .75rem; }
+    .add-card input { width: 100%; }
+    @media (max-width: 640px) { .stats { grid-template-columns: 1fr 1fr; gap: .75rem; } .stat-value { font-size: 1.5rem; } }
+{% endblock %}
 {% block content %}
 {% set reminders = dashboard.reminders() %}
 {% set work = planner.all_assessments() %}
-<h2>Reminders</h2>
-{% if reminders or dashboard.warnings %}
-<ul class="reminders">
-  {% for reminder in reminders %}
-  <li class="{{ reminder.level }}">
-    <a href="{{ url_for('course_page', course_id=reminder.course.id) }}">{{ reminder.message() }}</a>
-  </li>
-  {% endfor %}
-  {% for message in dashboard.warnings %}
-  <li class="soon">⚠ <a href="{{ url_for('schedule_page') }}">{{ message }}</a></li>
-  {% endfor %}
-</ul>
-{% else %}
-<p class="muted">Nothing needs your attention right now.</p>
-{% endif %}
-{% if work %}
-<p class="muted">{{ work|selectattr("completed")|list|length }} of {{ work|length }} assessments done ·
-  {{ "%g"|format(planner.remaining_hours()) }} hours of work left</p>
-{% endif %}
+{% set done = work|selectattr("completed")|list|length %}
+{% set attention = reminders|rejectattr("level", "equalto", "study")|list|length %}
+{% set study_today = reminders|selectattr("level", "equalto", "study")|list|length %}
 
-<h2>Courses</h2>
-{% if planner.courses %}
-<table>
-  <tr><th>Course</th><th>Current grade</th><th>Graded so far</th><th>Hours of work left</th><th></th></tr>
-  {% for course in planner.courses %}
-  {% set grade = course.current_grade() %}
-  <tr>
-    <td><a href="{{ url_for('course_page', course_id=course.id) }}">{{ course }}</a></td>
-    <td>{{ "%.1f%%"|format(grade) if grade is not none else "—" }}</td>
-    <td>{{ "%g"|format(course.graded_weight()) }}% of {{ "%g"|format(course.total_weight()) }}%</td>
-    <td>{{ "%g"|format(course.remaining_hours()) }}</td>
-    <td>
-      <form class="inline" method="post" action="{{ url_for('delete_course', course_id=course.id) }}"
-            onsubmit="return confirm('Delete this course and all its assessments?')">
-        <button>Delete</button>
-      </form>
-    </td>
-  </tr>
-  {% endfor %}
-</table>
-{% else %}
-<p class="muted">No courses yet. Add your first one below.</p>
-{% endif %}
+<div class="page-header">
+  <div>
+    <p class="eyebrow">{{ now.strftime("%A %d %B %Y") }}</p>
+    <h1>{% if now.hour < 12 %}Good morning{% elif now.hour < 17 %}Good afternoon{% else %}Good evening{% endif %}</h1>
+  </div>
+</div>
 
-<h3>Add a course</h3>
-<form class="card" method="post" action="{{ url_for('add_course') }}">
-  <label>Code <input name="code" placeholder="BIT223" required></label>
-  <label>Name <input name="name" placeholder="Object Oriented Programming I" required></label>
-  <button>Add course</button>
-</form>
+<div class="stats">
+  <div class="card">
+    <span class="stat-label">Progress</span>
+    <span class="stat-value">{{ done }} of {{ work|length }} <small>done</small></span>
+    <div class="progress" role="img" aria-label="{{ done }} of {{ work|length }} assessments done">
+      <span style="width: {{ (done / work|length * 100) if work else 0 }}%"></span>
+    </div>
+  </div>
+  <div class="card">
+    <span class="stat-label">Work left</span>
+    <span class="stat-value">{{ planner.remaining_hours()|hours }}</span>
+    <span class="muted small">estimated, across all courses</span>
+  </div>
+  <div class="card">
+    <span class="stat-label">Needs attention</span>
+    <span class="stat-value">{{ attention }}</span>
+    <span class="muted small">overdue or due soon</span>
+  </div>
+  <div class="card">
+    <span class="stat-label">Study today</span>
+    <span class="stat-value">{{ study_today }} <small>{{ "session" if study_today == 1 else "sessions" }}</small></span>
+    <a class="small" href="{{ url_for('schedule_page') }}">See the full plan →</a>
+  </div>
+</div>
+
+<section>
+  <h2 class="section-title">Reminders</h2>
+  {% if reminders or dashboard.warnings %}
+  <ul class="reminders">
+    {% for reminder in reminders %}
+    <li class="reminder {{ reminder.level }}">
+      <a href="{{ url_for('course_page', course_id=reminder.course.id) }}">{{ reminder.message() }}</a>
+      <span class="tag">{{ {"overdue": "Overdue", "soon": "Due soon", "study": "Study"}[reminder.level] }}</span>
+    </li>
+    {% endfor %}
+    {% for message in dashboard.warnings %}
+    <li class="reminder warning">
+      <a href="{{ url_for('schedule_page') }}">{{ message }}</a>
+      <span class="tag">Won't fit</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">Nothing needs your attention right now.</p>
+  {% endif %}
+</section>
+
+<section>
+  <h2 class="section-title">Courses</h2>
+  <div class="course-grid">
+    {% for course in planner.courses %}
+    {% set grade = course.current_grade() %}
+    <a class="card course-card" href="{{ url_for('course_page', course_id=course.id) }}">
+      <span><span class="chip">{{ course.code }}</span></span>
+      <h3>{{ course.name }}</h3>
+      <div class="grade">
+        <strong>{{ "%.1f%%"|format(grade) if grade is not none else "—" }}</strong>
+        <span class="muted small">{{ "current grade" if grade is not none else "nothing graded yet" }}</span>
+      </div>
+      <div class="progress" role="img" aria-label="{{ '%g'|format(course.graded_weight()) }}% of the course graded">
+        <span style="width: {{ course.graded_weight() }}%"></span>
+      </div>
+      <span class="muted small">{{ "%g"|format(course.graded_weight()) }}% graded · {{ course.remaining_hours()|hours }} of work left</span>
+    </a>
+    {% endfor %}
+    <form class="card add-card" method="post" action="{{ url_for('add_course') }}">
+      <h3>Add a course</h3>
+      <label>Code <input name="code" placeholder="BIT223" required></label>
+      <label>Name <input name="name" placeholder="Object Oriented Programming I" required></label>
+      <button class="btn-primary">Add course</button>
+    </form>
+  </div>
+</section>
 {% endblock %}

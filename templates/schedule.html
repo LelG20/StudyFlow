@@ -1,69 +1,111 @@
 {% extends "base.html" %}
 {% block title %}Study schedule · StudyFlow{% endblock %}
+{% block styles %}
+    .agenda { display: flex; flex-direction: column; gap: 1rem; }
+    .day-card h3 { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .75rem; }
+    .day-card h3 .muted { font-weight: 500; font-size: .85rem; }
+    .block { display: grid; grid-template-columns: 7.5rem 1fr auto; gap: 1rem; align-items: center; padding: .7rem .9rem; border-radius: 10px; background: var(--blue-soft); }
+    .block + .block { margin-top: .5rem; }
+    .block time { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: .5rem; }
+    .week-day { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: .6rem; min-height: 8rem; }
+    .week-day h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: .5rem; }
+    .slot { position: relative; border-radius: 8px; padding: .4rem 1.5rem .4rem .5rem; font-size: .8rem; margin-bottom: .4rem; }
+    .slot.ClassSession { background: var(--primary-soft); color: var(--primary); }
+    .slot.Commitment { background: #eceef4; color: var(--text); }
+    .slot strong { display: block; font-size: .82rem; }
+    .slot form { position: absolute; top: .15rem; right: .15rem; }
+    .slot .btn-icon { width: 1.4rem; height: 1.4rem; font-size: .9rem; }
+    @media (max-width: 860px) { .week { grid-template-columns: repeat(2, 1fr); } .block { grid-template-columns: 1fr; gap: .25rem; } }
+{% endblock %}
 {% block content %}
-<h2>Study plan</h2>
-<p class="muted">Built from your unfinished work, earliest deadline first, in the free time
-around your timetable. Each piece of work gets at most one session a day and is planned
-to finish the day before it's due.</p>
+<div class="page-header">
+  <div>
+    <p class="eyebrow">Planned for you</p>
+    <h1>Study schedule</h1>
+    <p class="subtitle">Built from your unfinished work, earliest deadline first, in the free time
+    around your timetable. Each piece of work gets at most one session a day and is planned
+    to finish the day before it's due.</p>
+  </div>
+</div>
 
-{% for message in warnings %}
-  <p class="warning">⚠ {{ message }}</p>
-{% endfor %}
+{% if warnings %}
+<ul class="reminders">
+  {% for message in warnings %}
+  <li class="reminder warning"><span>{{ message }}</span><span class="tag">Won't fit</span></li>
+  {% endfor %}
+</ul>
+{% endif %}
 
-{% if blocks %}
-<table>
-  <tr><th>Date</th><th>Time</th><th>What</th><th>Due</th></tr>
-  {% for day, day_blocks in blocks|groupby("date") %}
-    {% for block in day_blocks %}
-    <tr>
-      <td>{% if loop.first %}{{ day.strftime("%a %d %b") }}{% endif %}</td>
-      <td>{{ block.start.strftime("%H:%M") }}–{{ block.end.strftime("%H:%M") }}</td>
-      <td>{{ block.label() }} <span class="muted">{{ block.assessment.kind }}</span></td>
-      <td>{{ block.assessment.due_date.strftime("%a %d %b") }}</td>
-    </tr>
+<section>
+  <h2 class="section-title">Study plan</h2>
+  {% if blocks %}
+  <div class="agenda">
+    {% for day, day_blocks in blocks|groupby("date") %}
+    {% set offset = (day - today).days %}
+    <div class="card day-card">
+      <h3>
+        <span>{% if offset == 0 %}Today{% elif offset == 1 %}Tomorrow{% else %}{{ day.strftime("%A") }}{% endif %}</span>
+        <span class="muted">{{ day.strftime("%a %d %b") }} · {{ day_blocks|sum(attribute="duration_hours")|hours }}</span>
+      </h3>
+      {% for block in day_blocks %}
+      <div class="block">
+        <time>{{ block.start.strftime("%H:%M") }}–{{ block.end.strftime("%H:%M") }}</time>
+        <span><strong>{{ block.label() }}</strong> <span class="kind">{{ block.assessment.kind }}</span></span>
+        <span class="muted small">due {{ block.assessment.due_date.strftime("%a %d %b") }}</span>
+      </div>
+      {% endfor %}
+    </div>
     {% endfor %}
-  {% endfor %}
-</table>
-{% elif not warnings %}
-<p class="muted">Nothing to plan: add unfinished assessments to your courses.</p>
-{% endif %}
+  </div>
+  {% elif not warnings %}
+  <p class="empty">Nothing to plan: add unfinished assessments to your courses.</p>
+  {% endif %}
+</section>
 
-<h2>Weekly timetable</h2>
-<p class="muted">Classes and other regular commitments. Study is never planned over these.</p>
-{% if planner.slots %}
-<table>
-  <tr><th>Day</th><th>Time</th><th>What</th><th></th></tr>
-  {% for slot in planner.slots %}
-  <tr>
-    <td>{{ slot.day_name }}</td>
-    <td>{{ slot.start.strftime("%H:%M") }}–{{ slot.end.strftime("%H:%M") }}</td>
-    <td>{{ slot.label() }}</td>
-    <td>
-      <form class="inline" method="post" action="{{ url_for('delete_slot', slot_id=slot.id) }}">
-        <button>Delete</button>
-      </form>
-    </td>
-  </tr>
-  {% endfor %}
-</table>
-{% else %}
-<p class="muted">No classes or commitments yet.</p>
-{% endif %}
+<section>
+  <h2 class="section-title">Weekly timetable</h2>
+  <p class="muted small">Classes and other regular commitments. Study is never planned over these.</p>
+  {% if planner.slots %}
+  <div class="week">
+    {% for name in days %}
+    <div class="week-day">
+      <h3>{{ name[:3] }}</h3>
+      {% set day_index = loop.index0 %}
+      {% for slot in planner.slots if slot.day == day_index %}
+      <div class="slot {{ slot.kind }}">
+        <strong>{{ slot.label() }}</strong>
+        {{ slot.start.strftime("%H:%M") }}–{{ slot.end.strftime("%H:%M") }}
+        <form method="post" action="{{ url_for('delete_slot', slot_id=slot.id) }}"
+              onsubmit="return confirm('Remove this from your timetable?')">
+          <button class="btn-icon" aria-label="Remove {{ slot }}">×</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty">No classes or commitments yet.</p>
+  {% endif %}
+</section>
 
-<h3>Add to timetable</h3>
-<form class="card" method="post" action="{{ url_for('add_slot') }}">
-  <label>Type
-    <select name="kind">
-      <option value="ClassSession">Class</option>
-      <option value="Commitment">Other commitment</option>
-    </select>
-  </label>
-  <label>Course code or description <input name="name" placeholder="BIT223 or Part-time job" required></label>
-  <label>Day
-    <select name="day">{% for name in days %}<option value="{{ loop.index0 }}">{{ name }}</option>{% endfor %}</select>
-  </label>
-  <label>Start <input type="time" name="start" required></label>
-  <label>End <input type="time" name="end" required></label>
-  <button>Add</button>
-</form>
+<section>
+  <h2 class="section-title">Add to timetable</h2>
+  <form class="card form-grid" method="post" action="{{ url_for('add_slot') }}">
+    <label>Type
+      <select name="kind">
+        <option value="ClassSession">Class</option>
+        <option value="Commitment">Other commitment</option>
+      </select>
+    </label>
+    <label class="grow">Course code or description <input name="name" placeholder="BIT223 or Part-time job" required></label>
+    <label>Day
+      <select name="day">{% for name in days %}<option value="{{ loop.index0 }}">{{ name }}</option>{% endfor %}</select>
+    </label>
+    <label>Start <input type="time" name="start" required></label>
+    <label>End <input type="time" name="end" required></label>
+    <button class="btn-primary">Add</button>
+  </form>
+</section>
 {% endblock %}

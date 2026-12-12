@@ -7,6 +7,7 @@ import os
 
 from flask import Flask, abort, flash, redirect, render_template, request, url_for
 
+from studyflow import clock
 from studyflow.assessments import ASSESSMENT_KINDS
 from studyflow.course import Course
 from studyflow.errors import NotFoundError, StudyFlowError
@@ -17,6 +18,12 @@ from studyflow.storage import JsonStorage, PostgresStorage
 app = Flask(__name__)
 # shortcut: fixed fallback key only signs flash messages; set SECRET_KEY if login is ever added.
 app.secret_key = os.environ.get("SECRET_KEY", "studyflow-dev")
+
+
+@app.template_filter("hours")
+def hours(value):
+    """2 -> "2 hours", 1 -> "1 hour", 1.5 -> "1.5 hours"."""
+    return f"{value:g} hour" if value == 1 else f"{value:g} hours"
 
 
 def get_storage():
@@ -42,7 +49,7 @@ def user_error(error):
 @app.get("/")
 def index():
     planner = get_storage().load()
-    return render_template("index.html", planner=planner, dashboard=Dashboard(planner))
+    return render_template("index.html", planner=planner, dashboard=Dashboard(planner), now=clock.now())
 
 
 @app.post("/courses")
@@ -105,7 +112,7 @@ def schedule_page():
     planner = get_storage().load()
     blocks, warnings = Scheduler(planner).build()
     return render_template("schedule.html", planner=planner, blocks=blocks,
-                           warnings=warnings, days=DAY_NAMES)
+                           warnings=warnings, days=DAY_NAMES, today=clock.today())
 
 
 @app.post("/schedule/slots")
