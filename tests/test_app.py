@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from datetime import timedelta
 
-from app import app
+from app import app, duration
 from studyflow import clock
 
 
@@ -114,6 +114,9 @@ class WebAppTests(unittest.TestCase):
         self.assertEqual(response.headers["Location"], "/upcoming")
         page = self.client.get("/upcoming").get_data(as_text=True)
         self.assertNotIn(tick, page)  # done: no checkbox any more
+
+    def test_duration_filter(self):
+        self.assertEqual([duration(h) for h in (4.75, 2, 0.5, 0)], ["4h 45m", "2h", "30m", "0m"])
 
     def test_calendar_months(self):
         this_month = clock.today().strftime("%B %Y")

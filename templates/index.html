@@ -29,17 +29,27 @@
 
     /* The week ahead, a column per day */
     .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--rule); border-radius: 16px; overflow: hidden; }
-    .week-day { padding: .7rem .6rem; min-height: 11rem; display: flex; flex-direction: column; gap: .4rem; }
+    .week-day { padding: .75rem .6rem .7rem; min-height: 10.5rem; display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
     .week-day + .week-day { border-left: 1px solid var(--rule); }
     .week-day.weekend { background: #fafbfc; }
-    .week-day header { display: flex; align-items: baseline; gap: .35rem; }
-    .week-day .wd { font-size: .82rem; font-weight: 600; color: var(--muted); }
-    .week-day .num { font: 400 1.7rem/1 var(--serif); }
+    .week-day header { display: flex; flex-direction: column; gap: .15rem; }
+    .week-day .wd { font-size: .78rem; font-weight: 600; color: var(--muted); }
+    .week-day .num { font: 400 1.9rem/1 var(--serif); }
     .week-day.is-today .wd, .week-day.is-today .num { color: var(--today); }
-    .due-chip { display: block; font-size: .78rem; line-height: 1.3; padding: .3rem .4rem; border-radius: 6px; border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 12%, white); color: var(--ink); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chips { display: grid; gap: .35rem; align-content: start; }
+    .due-chip { display: block; padding: .3rem .4rem .35rem; border-radius: 6px; border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 12%, white); color: var(--ink); text-decoration: none; }
     .due-chip:hover { background: color-mix(in srgb, var(--c) 24%, white); }
-    .study-hours { margin-top: auto; font-size: .78rem; color: var(--muted); }
-    .study-bar { height: 4px; border-radius: 4px; background: var(--pen); margin-top: .25rem; }
+    .chip-meta { display: block; font-size: .7rem; font-weight: 650; color: var(--muted); }
+    .chip-meta b { color: var(--ink); font-variant-numeric: tabular-nums; }
+    /* Up to two lines of title, then an ellipsis; the full text is in the tooltip */
+    .chip-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: break-word; hyphens: auto; font-size: .8rem; font-weight: 600; line-height: 1.25; }
+    /* Study planned: one bar per day on the same scale, with its length of time */
+    .study { margin-top: auto; display: grid; gap: .3rem; }
+    .study-track { height: 6px; border-radius: 999px; background: #e8eaf0; overflow: hidden; }
+    .study-fill { height: 100%; border-radius: 999px; background: var(--pen); }
+    .study span { font-size: .8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .study span.none { font-weight: 500; color: var(--muted); }
+    .week-note { margin: -.4rem 0 .85rem; font-size: .85rem; color: var(--muted); }
 
     /* Courses, one row each */
     .course-rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
@@ -159,23 +169,31 @@
     <h2>This week</h2>
     <a href="{{ url_for('calendar_page') }}">Open the calendar</a>
   </div>
+  <p class="week-note">Work due and exams each day. The bars show the study planned for each day,
+    {{ week_hours|hours }} in all.</p>
   {% set busiest = [week|map(attribute=1)|max, 1]|max %}
   <div class="week">
     {% for day, hours, due in week %}
     <div class="week-day {{ 'is-today' if loop.first }} {{ 'weekend' if day.weekday() > 4 }}">
       <header>
+        <span class="wd">{{ "Today" if loop.first else day.strftime("%a") }}</span>
         <span class="num">{{ day.day }}</span>
-        <span class="wd">{% if loop.first %}Today{% elif loop.index == 2 %}Tomorrow{% else %}{{ day.strftime("%a") }}{% endif %}</span>
       </header>
-      {% for course, a in due %}
-      <a class="due-chip" style="--c: {{ course_colour(course) }}"
-         href="{{ url_for('edit_assessment_page', course_id=course.id, assessment_id=a.id) }}"
-         title="{{ course.code }} {{ a.title }}, {{ a.display_name }}{% if a.details() %}, {{ a.details() }}{% endif %}">
-        {{ a.start.strftime("%H:%M") ~ " " if not a.has_deadline and a.start }}{{ a.title }}</a>
-      {% endfor %}
-      <div class="study-hours">
-        {{ hours|hours ~ " of study" if hours else "No study" }}
-        {% if hours %}<div class="study-bar" style="width: {{ (hours / busiest * 100)|round(1) }}%" aria-hidden="true"></div>{% endif %}
+      {% if due %}
+      <div class="chips">
+        {% for course, a in due %}
+        <a class="due-chip" style="--c: {{ course_colour(course) }}"
+           href="{{ url_for('edit_assessment_page', course_id=course.id, assessment_id=a.id) }}"
+           title="{{ course.code }} {{ a.title }}, {{ a.display_name }}{% if a.details() %}, {{ a.details() }}{% endif %}">
+          <span class="chip-meta">{{ course.code }}{% if not a.has_deadline and a.start %} <b>{{ a.start.strftime("%H:%M") }}</b>{% endif %}</span>
+          <span class="chip-title">{{ a.title }}</span>
+        </a>
+        {% endfor %}
+      </div>
+      {% endif %}
+      <div class="study" title="{{ hours|hours }} of study planned">
+        <div class="study-track" aria-hidden="true"><div class="study-fill" style="width: {{ (hours / busiest * 100)|round(1) }}%"></div></div>
+        <span class="{{ 'none' if not hours }}">{{ hours|duration ~ " study" if hours else "No study" }}</span>
       </div>
     </div>
     {% endfor %}

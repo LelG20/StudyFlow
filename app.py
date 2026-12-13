@@ -40,6 +40,15 @@ def hours(value):
     return f"{value:g} hour" if value == 1 else f"{value:g} hours"
 
 
+@app.template_filter("duration")
+def duration(value):
+    """Hours as a short length of time: 4.75 -> "4h 45m", 2 -> "2h", 0.5 -> "30m"."""
+    hours, minutes = divmod(round(value * 60), 60)
+    if hours and minutes:
+        return f"{hours}h {minutes}m"
+    return f"{hours}h" if hours else f"{minutes}m"
+
+
 def assessment_fields(form, kind):
     """The add and edit forms' fields, as keyword arguments for the kind's constructor."""
     # A reading assignment's form has no weight field, so it defaults to 0.
