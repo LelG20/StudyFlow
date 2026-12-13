@@ -90,7 +90,7 @@ python -m unittest -v
 | `static/fonts/` | Instrument Sans and Instrument Serif (SIL Open Font License) |
 | `tests/` | `unittest` tests |
 | `docs/uml.mmd` | UML class diagram (Mermaid source); `uml.png`/`uml.svg` are the rendered diagram, `uml-overview.png` shows classes and relationships only |
-| `docs/StudyFlow-presentation.pptx` | The 8-slide presentation, with speaker notes on every slide |
+| `docs/StudyFlow-presentation.pptx` | The 10-slide presentation, with speaker notes on every slide |
 
 ## Where each OOP concept is
 
