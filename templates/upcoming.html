@@ -62,6 +62,7 @@
         <a class="item-title" href="{{ url_for('edit_assessment_page', course_id=course.id, assessment_id=a.id) }}">{{ a.title }}</a>
         <div class="meta">
           {% if a.has_deadline %}<span class="{{ 'late' if a.is_overdue() }}">{{ "Done" if a.is_done() else a.when()|capitalize }}</span>
+          {% if a.details() %}<span>{{ a.details() }}</span>{% endif %}
           {% else %}<span class="time">{{ a.details() or "Time not set" }}</span>{% endif %}
           {{ course_tag(course) }}
           {{ kind_tag(a) }}

@@ -1,8 +1,9 @@
 import unittest
 from datetime import date
 
-from studyflow.assessments import (Assessment, Exam, GradedAssignment, OnlineCAT, PhysicalCAT,
-                                   ReadingAssignment)
+from studyflow.assessments import (Assessment, Dissertation, Exam, GradedAssignment, OnlineCAT,
+                                   PhysicalCAT, ProjectPresentation, ReadingAssignment,
+                                   TakeHomeExam)
 from studyflow.course import Course
 from studyflow.errors import NotFoundError, ValidationError
 
@@ -124,6 +125,49 @@ class AssessmentTests(unittest.TestCase):
         copy = Assessment.from_dict(exam.to_dict())
         self.assertIsInstance(copy, Exam)
         self.assertEqual(copy.to_dict(), exam.to_dict())
+
+
+class ExamKindTests(unittest.TestCase):
+    """The four kinds of final exam, each with its own extra details."""
+
+    def test_project_presentation_is_a_sitting_with_a_panel(self):
+        demo = ProjectPresentation("StudyFlow demo", "2026-12-20", 60, 30, start="10:00",
+                                   end="10:30", venue="Lab 3", panel=" Dr Otieno, Ms Wanjiru ")
+        self.assertFalse(demo.has_deadline)
+        self.assertEqual(demo.when(TODAY), "in 10 days")  # sat on its day, never "due"
+        self.assertEqual(demo.details(), "10:00–10:30 in Lab 3 · panel: Dr Otieno, Ms Wanjiru")
+        self.assertEqual(ProjectPresentation("Demo", "2026-12-20", 60, 30).details(), "")
+        copy = Assessment.from_dict(demo.to_dict())
+        self.assertIsInstance(copy, ProjectPresentation)
+        self.assertEqual(copy.to_dict(), demo.to_dict())
+
+    def test_take_home_exam_waits_for_its_paper(self):
+        paper = TakeHomeExam("Take-home", "2026-12-18", 40, 8, released="2026-12-15")
+        self.assertEqual(paper.when(TODAY), "due in 8 days")
+        self.assertEqual(paper.details(), "paper out Tue 15 Dec")
+        self.assertEqual(paper.first_work_day(TODAY), date(2026, 12, 15))
+        self.assertEqual(paper.first_work_day(date(2026, 12, 16)), date(2026, 12, 16))
+        self.assertEqual(Exam("Final", "2026-12-18", 40, 8).first_work_day(TODAY), TODAY)
+        self.assertEqual(Assessment.from_dict(paper.to_dict()).released, date(2026, 12, 15))
+        for released in ["2026-12-19", "", "soon"]:  # after the due date, missing, not a date
+            with self.subTest(released=released), self.assertRaises(ValidationError):
+                TakeHomeExam("Take-home", "2026-12-18", 40, 8, released=released)
+
+    def test_dissertation_supervisor_and_word_count(self):
+        thesis = Dissertation("Thesis", "2027-04-01", 100, 120,
+                              supervisor="Dr Kamau", word_count="10000")
+        self.assertTrue(thesis.has_deadline)
+        self.assertEqual(thesis.word_count, 10000)
+        self.assertEqual(thesis.details(), "10,000 words · supervisor: Dr Kamau")
+        self.assertEqual(Dissertation("Thesis", "2027-04-01", 100, 120, word_count="").details(), "")
+        self.assertEqual(Assessment.from_dict(thesis.to_dict()).to_dict(), thesis.to_dict())
+        with self.assertRaises(ValidationError):
+            Dissertation("Thesis", "2027-04-01", 100, 120, word_count="0")
+
+    def test_each_kind_lists_its_form_fields(self):
+        self.assertEqual(GradedAssignment.extra_fields, ())
+        self.assertEqual(Exam.extra_fields, ("start", "end", "venue"))
+        self.assertEqual(ProjectPresentation.extra_fields, ("start", "end", "venue", "panel"))
 
 
 class CourseTests(unittest.TestCase):

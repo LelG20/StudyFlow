@@ -54,8 +54,9 @@ def assessment_fields(form, kind):
     # A reading assignment's form has no weight field, so it defaults to 0.
     fields = {"title": form["title"], "date": form["date"],
               "weight": form.get("weight", 0), "estimated_hours": form["estimated_hours"]}
-    if not kind.has_deadline:  # exams and physical CATs also have times and a venue
-        fields.update(start=form["start"], end=form["end"], venue=form.get("venue", ""))
+    # Each kind lists the extra fields it needs, e.g. a sitting's times and venue,
+    # a presentation's panel or a dissertation's supervisor. Blank means not given.
+    fields.update({name: form.get(name, "") for name in kind.extra_fields})
     return fields
 
 

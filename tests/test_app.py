@@ -80,12 +80,34 @@ class WebAppTests(unittest.TestCase):
         for chunk in page.split('<form class="panel add-form')[1:]:
             kind = chunk.split('data-kind="')[1].split('"')[0]
             forms[kind] = chunk.split("</form>")[0]
-        self.assertEqual(set(forms), {"GradedAssignment", "ReadingAssignment",
-                                      "OnlineCAT", "PhysicalCAT", "Exam"})
+        self.assertEqual(set(forms), {"GradedAssignment", "ReadingAssignment", "OnlineCAT",
+                                      "PhysicalCAT", "Exam", "ProjectPresentation",
+                                      "TakeHomeExam", "Dissertation"})
+        self.assertIn('name="panel"', forms["ProjectPresentation"])
+        self.assertIn('name="released"', forms["TakeHomeExam"])
+        self.assertIn('name="supervisor"', forms["Dissertation"])
         self.assertIn("Read by", forms["ReadingAssignment"])
         self.assertNotIn('name="weight"', forms["ReadingAssignment"])  # reading carries no weight
         self.assertIn("Sitting on", forms["PhysicalCAT"])
         self.assertIn('id="add-PhysicalCAT" checked', page)  # ?add= picks the form shown first
+
+    def test_each_exam_kind_saves_its_own_details(self):
+        course_url = self.add_course()
+        soon = clock.today() + timedelta(days=20)
+        for data in [
+            {"kind": "ProjectPresentation", "title": "Final project", "start": "10:00",
+             "end": "10:30", "venue": "Lab 3", "panel": "Dr A, Dr B"},
+            {"kind": "TakeHomeExam", "title": "Take-home", "released": (soon - timedelta(days=3)).isoformat()},
+            {"kind": "Dissertation", "title": "Thesis", "supervisor": "Dr C", "word_count": "8000"},
+        ]:
+            data.update(date=soon.isoformat(), weight="20", estimated_hours="5")
+            response = self.client.post(course_url + "/assessments", data=data)
+            self.assertEqual(response.status_code, 302, data["kind"])
+        page = self.client.get(course_url).get_data(as_text=True)
+        self.assertIn("10:00–10:30 in Lab 3 · panel: Dr A, Dr B", page)
+        self.assertIn("paper out " + (soon - timedelta(days=3)).strftime("%a %d %b"), page)
+        self.assertIn("8,000 words · supervisor: Dr C", page)
+        self.assertIn("Project presentation", page)
 
     def test_reading_and_upcoming_exam(self):
         course_url = self.add_course()

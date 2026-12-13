@@ -93,7 +93,7 @@ class DashboardTests(unittest.TestCase):
         dashboard = Dashboard(self.planner, now=MONDAY_7AM)
         # The study session goes in the longest gap, after the exam.
         self.assertEqual([s.label() for s in dashboard.today()],
-                         ["BIT223 class", "Exam: Final", "Study: Essay"])
+                         ["BIT223 class", "Written exam: Final", "Study: Essay"])
         first_day, hours, due = dashboard.week()[0]
         self.assertEqual((first_day, hours, [a for _, a in due]), (MONDAY, 2, [final]))
         self.assertEqual([a for _, a in dashboard.week()[2][2]], [essay])  # Wednesday

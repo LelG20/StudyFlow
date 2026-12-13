@@ -1,4 +1,4 @@
-"""Coursework and exams: the abstract Assessment class and its five kinds.
+"""Coursework and exams: the abstract Assessment class and its eight kinds.
 
 The kinds are grouped by how they behave, not by what they're called:
 
@@ -6,12 +6,17 @@ The kinds are grouped by how they behave, not by what they're called:
     ├── Coursework (abstract): finished on your own and handed in by a due date
     │   ├── GradedAssignment
     │   ├── ReadingAssignment   (carries no weight, never marked)
-    │   └── OnlineCAT
+    │   ├── OnlineCAT
+    │   ├── TakeHomeExam        (+ the day the paper is released)
+    │   └── Dissertation        (+ supervisor and word count)
     └── Sitting (abstract): sat on a set day, so it's never "due" or "overdue"
         ├── PhysicalCAT
-        └── Exam
+        ├── Exam                (a written exam in a hall)
+        └── ProjectPresentation (+ the panel you present to)
 
 A physical CAT works like an exam, so it sits next to Exam, not next to OnlineCAT.
+Likewise a take-home exam and a dissertation are handed in by a date, so they are
+Coursework, even though the web page lists them under "Exam".
 """
 
 import uuid
@@ -38,13 +43,14 @@ def relative_day(days):
 class Assessment(ABC):
     """One piece of work in a course.
 
-    Abstract: you create one of the five kinds above, never a plain Assessment.
+    Abstract: you create one of the eight kinds above, never a plain Assessment.
     Attributes are private (leading underscore) and changed only through
     properties and methods, so the checks below can never be skipped.
     """
 
     display_name = "Assessment"  # the name shown on the page; each kind sets its own
     has_deadline = True          # handed in by a date (True) or sat on a day (False)
+    extra_fields = ()            # form fields this kind asks for beyond the shared ones
 
     def __init__(self, title, date, weight, estimated_hours,
                  score=None, completed=False, assessment_id=None):
@@ -72,6 +78,10 @@ class Assessment(ABC):
     def details(self):
         """Extra facts shown next to the date: Sitting adds its time and venue."""
         return ""
+
+    def first_work_day(self, today=None):
+        """The first day study for it can be planned. TakeHomeExam overrides this."""
+        return today or clock.today()
 
     def is_done(self, today=None):
         """Finished, so it needs no more work. Sitting overrides this."""
@@ -234,6 +244,7 @@ class Sitting(Assessment):
     """
 
     has_deadline = False
+    extra_fields = ("start", "end", "venue")
 
     def __init__(self, title, date, weight, estimated_hours,
                  start=None, end=None, venue="", **kwargs):
@@ -327,13 +338,124 @@ class PhysicalCAT(Sitting):
 
 
 class Exam(Sitting):
-    display_name = "Exam"
+    """A written exam sat in a hall. (Still called Exam so saved data loads.)"""
+
+    display_name = "Written exam"
 
     def reminder_days(self):
         return 7  # revision starts a week out
 
 
+class ProjectPresentation(Sitting):
+    """A project you build during the unit, then present to a panel on a set day.
+    Its hours are the project work, planned before the presentation."""
+
+    display_name = "Project presentation"
+    extra_fields = Sitting.extra_fields + ("panel",)  # everything a sitting asks for, plus the panel
+
+    def __init__(self, title, date, weight, estimated_hours, panel="", **kwargs):
+        super().__init__(title, date, weight, estimated_hours, **kwargs)  # times and venue go to Sitting
+        self._panel = str(panel or "").strip()
+
+    @property
+    def panel(self):
+        """Who you present to, e.g. "Dr Otieno, Ms Wanjiru"."""
+        return self._panel
+
+    def reminder_days(self):
+        return 14  # a project needs weeks, not days
+
+    def details(self):
+        """Sitting's time and venue, plus the panel."""
+        parts = [super().details()]
+        if self._panel:
+            parts.append(f"panel: {self._panel}")
+        return " · ".join(part for part in parts if part)
+
+    def to_dict(self):
+        data = super().to_dict()
+        data["panel"] = self._panel
+        return data
+
+
+class TakeHomeExam(Coursework):
+    """An exam paper released on one day and handed in by a due date.
+    The work is planned between the two, once the questions are out."""
+
+    display_name = "Take-home exam"
+    extra_fields = ("released",)
+
+    def __init__(self, title, date, weight, estimated_hours, released, **kwargs):
+        super().__init__(title, date, weight, estimated_hours, **kwargs)
+        released = require_date(released, "Release date")
+        if released > self.date:
+            raise ValidationError("The paper must be released on or before its due date.")
+        self._released = released
+
+    @property
+    def released(self):
+        return self._released
+
+    def reminder_days(self):
+        return 3
+
+    def first_work_day(self, today=None):
+        # Overrides Assessment: nothing to answer until the paper is out.
+        return max(super().first_work_day(today), self._released)
+
+    def details(self):
+        return f"paper out {self._released:%a %d %b}"
+
+    def to_dict(self):
+        data = super().to_dict()
+        data["released"] = self._released.isoformat()
+        return data
+
+
+class Dissertation(Coursework):
+    """A long piece of research writing, handed in by a due date."""
+
+    display_name = "Dissertation"
+    extra_fields = ("supervisor", "word_count")
+
+    def __init__(self, title, date, weight, estimated_hours,
+                 supervisor="", word_count=None, **kwargs):
+        super().__init__(title, date, weight, estimated_hours, **kwargs)
+        self._supervisor = str(supervisor or "").strip()
+        if word_count in (None, ""):  # optional: left blank on the form
+            self._word_count = None
+        else:
+            self._word_count = int(require_number(word_count, "Word count", minimum=1))
+
+    @property
+    def supervisor(self):
+        return self._supervisor
+
+    @property
+    def word_count(self):
+        return self._word_count
+
+    def reminder_days(self):
+        return 14  # weeks of writing
+
+    def details(self):
+        """e.g. "10,000 words · supervisor: Dr Kamau"."""
+        parts = []
+        if self._word_count:
+            parts.append(f"{self._word_count:,} words")
+        if self._supervisor:
+            parts.append(f"supervisor: {self._supervisor}")
+        return " · ".join(parts)
+
+    def to_dict(self):
+        data = super().to_dict()
+        data["supervisor"] = self._supervisor
+        data["word_count"] = self._word_count
+        return data
+
+
 # Used by from_dict() and the web form to turn a kind name into its class.
 ASSESSMENT_KINDS = {cls.__name__: cls for cls in
-                    (GradedAssignment, ReadingAssignment, OnlineCAT, PhysicalCAT, Exam)}
+                    (GradedAssignment, ReadingAssignment, OnlineCAT, TakeHomeExam,
+                     Dissertation, PhysicalCAT, Exam, ProjectPresentation)}
 _OLD_KIND_NAMES = {"Assignment": "GradedAssignment", "Quiz": "OnlineCAT"}

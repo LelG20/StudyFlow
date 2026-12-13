@@ -13,7 +13,7 @@ from datetime import timedelta
 from app import get_storage
 from studyflow import clock
 from studyflow.assessments import (Exam, GradedAssignment, OnlineCAT, PhysicalCAT,
-                                   ReadingAssignment)
+                                   ProjectPresentation, ReadingAssignment, TakeHomeExam)
 from studyflow.course import Course
 from studyflow.planner import Planner
 from studyflow.schedule import ClassSession, Commitment
@@ -36,8 +36,9 @@ def build_demo():
         cat1, lab1,
         PhysicalCAT("CAT 2: Inheritance", day(1), 5, 2, start="10:00", end="11:00", venue="LT2"),
         ReadingAssignment("Read: Python ABCs chapter", day(2), 1.5),
-        GradedAssignment("Final project: StudyFlow", day(6), 30, 10),
-        Exam("Final exam", day(16), 40, 12, start="09:00", end="12:00", venue="Main Hall"),
+        # This unit's final exam is a project presented to a panel.
+        ProjectPresentation("Final project: StudyFlow", day(13), 70, 20, start="10:00",
+                            end="10:30", venue="Lab 3", panel="Unit lecturer and two examiners"),
     )
 
     ds = planner.add_course(Course("BIT311", "Distributed Systems"))
@@ -47,11 +48,14 @@ def build_demo():
         midterm,
         GradedAssignment("RPC lab report", day(-1), 15, 5),  # overdue: shows a red reminder
         GradedAssignment("Consensus essay", day(4), 20, 6),
+        TakeHomeExam("Take-home final", day(12), 40, 8, released=day(10)),
     )
 
     db = planner.add_course(Course("BIT214", "Database Systems"))
     db.add_assessments(GradedAssignment("ER diagram", day(3), 15, 3),
-                       OnlineCAT("SQL CAT", day(9), 20, 4))
+                       OnlineCAT("SQL CAT", day(9), 20, 4),
+                       Exam("Final exam", day(16), 40, 12, start="09:00", end="12:00",
+                            venue="Main Hall"))
 
     # Weekly timetable: day 0 is Monday.
     for weekday in (0, 2):

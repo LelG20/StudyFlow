@@ -1,12 +1,15 @@
 {# Shared by the add form (course.html) and the edit form (edit_assessment.html).
    One entry per kind of assessment: its wording and colour theme.
-   Exams and physical CATs work the same way, so their forms match. #}
+   Exams and physical CATs work the same way, so their forms match.
+   The four exam forms share the exam colour, so the tab doesn't change colour as you switch. #}
 {% set assignment_choices = [("GradedAssignment", "Graded"), ("ReadingAssignment", "Reading")] %}
 {% set cat_choices = [("OnlineCAT", "Online"), ("PhysicalCAT", "Physical")] %}
+{% set exam_choices = [("Exam", "Written"), ("ProjectPresentation", "Project"),
+                       ("TakeHomeExam", "Take-home"), ("Dissertation", "Dissertation")] %}
 {# The add form's tabs: (tab name, the kind it opens on, the kinds it covers). #}
 {% set tab_groups = [("Assignment", "GradedAssignment", ["GradedAssignment", "ReadingAssignment"]),
                      ("CAT", "OnlineCAT", ["OnlineCAT", "PhysicalCAT"]),
-                     ("Exam", "Exam", ["Exam"])] %}
+                     ("Exam", "Exam", ["Exam", "ProjectPresentation", "TakeHomeExam", "Dissertation"])] %}
 {% set forms = {
   "GradedAssignment": {"theme": "assignment", "choices": assignment_choices, "button": "assignment",
       "intro": "Work you hand in by a due date and get marked on.",
@@ -20,20 +23,41 @@
   "PhysicalCAT": {"theme": "sitting", "choices": cat_choices, "button": "CAT",
       "intro": "Sat in class on a set day, just like an exam. Your revision is planned before it.",
       "placeholder": "e.g. CAT 2", "date": "Sitting on", "weighted": true, "hours": "Hours of revision", "sitting": true},
-  "Exam": {"theme": "sitting", "choices": none, "button": "exam",
-      "intro": "Sat on a set day. Your revision is planned before it.",
+  "Exam": {"theme": "sitting", "choices": exam_choices, "button": "exam",
+      "intro": "Written in an exam hall on a set day. Your revision is planned before it.",
       "placeholder": "e.g. Final exam", "date": "Sitting on", "weighted": true, "hours": "Hours of revision", "sitting": true},
+  "ProjectPresentation": {"theme": "sitting", "choices": exam_choices, "button": "presentation",
+      "intro": "A project you build during the unit and present to a panel on a set day. Your project work is planned before it.",
+      "placeholder": "e.g. StudyFlow final project", "date": "Presenting on", "weighted": true, "hours": "Hours of project work",
+      "sitting": true, "panel": true},
+  "TakeHomeExam": {"theme": "sitting", "choices": exam_choices, "button": "take-home exam",
+      "intro": "A paper released on one day and handed in by a due date. Your work is planned between the two.",
+      "placeholder": "e.g. Take-home final", "date": "Hand in by", "weighted": true, "hours": "Hours of work", "released": true},
+  "Dissertation": {"theme": "sitting", "choices": exam_choices, "button": "dissertation",
+      "intro": "A long piece of research writing, handed in by a due date. Your writing is planned in the weeks before it.",
+      "placeholder": "e.g. Final-year dissertation", "date": "Hand in by", "weighted": true, "hours": "Hours of writing",
+      "supervised": true},
 } %}
 
 {# The inputs for one kind. Pass `a` (an assessment) to fill them in for editing. #}
 {% macro fields(kind, a=none) %}
 {% set f = forms[kind] %}
 <label class="grow">Title <input name="title" placeholder="{{ f.placeholder }}" value="{{ a.title if a }}" required></label>
+{% if f.released %}
+<label>Paper out on <input type="date" name="released" value="{{ a.released.isoformat() if a }}" required></label>
+{% endif %}
 <label>{{ f.date }} <input type="date" name="date" value="{{ a.date.isoformat() if a }}" required></label>
 {% if f.sitting %}
 <label>Starts <input type="time" name="start" value="{{ a.start.strftime('%H:%M') if a and a.start }}" required></label>
 <label>Ends <input type="time" name="end" value="{{ a.end.strftime('%H:%M') if a and a.end }}" required></label>
 <label>Venue <input class="venue" name="venue" placeholder="e.g. LT2" value="{{ a.venue if a }}"></label>
+{% endif %}
+{% if f.panel %}
+<label class="grow">Panel <input name="panel" placeholder="e.g. Dr Otieno, Ms Wanjiru" value="{{ a.panel if a }}"></label>
+{% endif %}
+{% if f.supervised %}
+<label class="grow">Supervisor <input name="supervisor" placeholder="e.g. Dr Kamau" value="{{ a.supervisor if a }}"></label>
+<label>Word count <input class="short" type="number" name="word_count" min="1" step="1" placeholder="optional" value="{{ a.word_count if a and a.word_count }}"></label>
 {% endif %}
 {% if f.weighted %}
 <label>Weight (%) <input class="short" type="number" name="weight" min="0" max="100" step="any" value="{{ '%g'|format(a.weight) if a }}" required></label>

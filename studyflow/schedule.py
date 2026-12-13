@@ -204,7 +204,7 @@ class Scheduler:
         # shortcut: plans the full estimate from today and ignores hours already studied; add a "hours done" field if users want that.
         for assessment in sorted(work):  # earliest first, using Assessment.__lt__
             remaining = round(assessment.estimated_hours * 60)
-            day = today
+            day = assessment.first_work_day(today)  # a take-home exam waits for its paper
             while remaining > 0 and day < assessment.date:
                 not_before = start_today if day == today else 0
                 gap = self._longest_free_gap(day, blocks, not_before)

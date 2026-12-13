@@ -20,9 +20,10 @@ Students can forget or lose track of assignments for many reasons, including com
 
 ## What it does
 
-- **Courses and assessments.** Five kinds of assessment, grouped by how they work:
-  - Handed in by a due date: graded assignments, reading assignments (no weight, never marked) and online CATs.
-  - Sat on a set day, with a start time, end time and venue: physical CATs and exams. These are never "overdue"; they count as done once the day has passed.
+- **Courses and assessments.** Eight kinds of assessment, grouped by how they work:
+  - Handed in by a due date: graded assignments, reading assignments (no weight, never marked), online CATs, take-home exams (with the day the paper is released; their work is planned only after that) and dissertations (with a supervisor and word count).
+  - Sat on a set day, with a start time, end time and venue: physical CATs, written exams and project presentations (with the panel you present to). These are never "overdue"; they count as done once the day has passed.
+  - On the page they are grouped as Assignment, CAT and Exam. The Exam tab offers all four kinds of final exam, each with its own form; switching between them doesn't reload the page.
 - **Weighted grades.** Marks can be entered out of any total (e.g. 18/20). A course's weights can't add up to more than 100%.
 - **Study schedule.** Earliest date first, inside 08:00–21:00, outside classes, commitments and exam times, at most 3 hours per piece of work per day, finished the day before it's due.
 - **Planner pages.** Laid out like a paper planner: a sidebar with every course and its grade, and four views.
@@ -30,7 +31,7 @@ Students can forget or lose track of assignments for many reasons, including com
   - *Upcoming*: the next 30 days, day by day. Tick work off as you hand it in.
   - *Calendar*: a month view, coloured by course, with the hours of study planned each day.
   - *Timetable*: the weekly classes and commitments, as a week grid.
-- **Colour coding.** Each course has its own colour, carried by its tag and by everything tied to it: its classes on the timetable, its exams and CATs, and its study sessions. Each kind of assessment (assignment, reading, online CAT, physical CAT, exam) has an outlined tag in its own colour, so it never looks like a course tag. A class is matched to its course by the course code.
+- **Colour coding.** Each course has its own colour, carried by its tag and by everything tied to it: its classes on the timetable, its exams and CATs, and its study sessions. Each kind of assessment (assignment, reading, online CAT, physical CAT, and the exam kinds) has an outlined tag in its own colour, so it never looks like a course tag. A class is matched to its course by the course code.
 
 ## Screenshots
 
@@ -62,7 +63,7 @@ python seed_demo.py            # only if there is no data yet
 python seed_demo.py --replace  # wipe the current data and load the demo
 ```
 
-This loads three courses, every kind of assessment and a weekly timetable, dated around today so the reminders and study plan always look current. It writes to the same storage as the app, so with `DATABASE_URL` set it fills the live database.
+This loads three courses, every kind of assessment except a dissertation (BIT223 ends in a project presentation, BIT311 in a take-home exam, BIT214 in a written exam) and a weekly timetable, dated around today so the reminders and study plan always look current. It writes to the same storage as the app, so with `DATABASE_URL` set it fills the live database.
 
 ## Run the tests
 
@@ -74,7 +75,7 @@ python -m unittest -v
 
 | File | What it holds |
 |---|---|
-| `studyflow/assessments.py` | `Assessment` (abstract), split into `Coursework` (handed in by a due date: `GradedAssignment`, `ReadingAssignment`, `OnlineCAT`) and `Sitting` (sat on a day: `PhysicalCAT`, `Exam`) |
+| `studyflow/assessments.py` | `Assessment` (abstract), split into `Coursework` (handed in by a due date: `GradedAssignment`, `ReadingAssignment`, `OnlineCAT`, `TakeHomeExam`, `Dissertation`) and `Sitting` (sat on a day: `PhysicalCAT`, `Exam`, `ProjectPresentation`) |
 | `studyflow/course.py` | `Course`, which owns its assessments and works out the weighted grade |
 | `studyflow/planner.py` | `Planner`, the top-level object holding all courses and the weekly timetable |
 | `studyflow/schedule.py` | `TimeSlot` (abstract) → `WeeklySlot` → `ClassSession`, `Commitment`; `StudyBlock`; `SittingSlot`; and the `Scheduler` that builds the study plan |
@@ -98,10 +99,10 @@ python -m unittest -v
 | Classes and interacting objects | `Dashboard` asks the `Scheduler` for a plan; the `Scheduler` reads the `Planner`, which holds `Course`s, which hold `Assessment`s |
 | Encapsulation | Private attributes (`_weight`, `_date`, …) changed only through properties with validating setters, e.g. `Assessment.weight`. `id` has no setter. `Course.assessments` returns a copy, so the 100% weight cap in `Course.add_assessments` can't be bypassed |
 | Abstraction | Abstract base classes `Assessment`, `Coursework`, `Sitting`, `TimeSlot`, `Reminder`, `Storage`, with abstract methods such as `reminder_days()`, `when()`, `label()`, `message()`, `load()`, `save()` |
-| Inheritance and `super()` | Three levels: `Assessment` → `Sitting` → `Exam`, `TimeSlot` → `WeeklySlot` → `ClassSession`. `super()` in `Sitting.__init__`, `Sitting.is_done`, `Sitting.to_dict`, `ReadingAssignment.__init__`, `WeeklySlot.__init__`, `StudyBlock.__init__`, `SittingSlot.__init__`, `StudyReminder.__init__` |
+| Inheritance and `super()` | Three levels: `Assessment` → `Sitting` → `ProjectPresentation`, `TimeSlot` → `WeeklySlot` → `ClassSession`. `super()` in `Sitting.__init__`, `Sitting.is_done`, `Sitting.to_dict`, `ProjectPresentation.details` (adds the panel to `Sitting`'s time and venue), `TakeHomeExam.first_work_day`, `ReadingAssignment.__init__`, `WeeklySlot.__init__`, `StudyBlock.__init__`, `SittingSlot.__init__`, `StudyReminder.__init__` |
 | Composition and aggregation | A `Planner` owns its `Course`s and `WeeklySlot`s; a `Course` owns its `Assessment`s. A `StudyBlock`, `SittingSlot` or `Reminder` only points to an `Assessment` it doesn't own |
-| Polymorphism and overriding | `reminder_days()` differs for all five kinds; `when()` says "due tomorrow" for coursework and "tomorrow" for a sitting; `Sitting.is_done()`; `label()` across the `TimeSlot` family; `message()` across the `Reminder` family; `load()`/`save()` in `JsonStorage` vs `PostgresStorage`; `ReadingAssignment` overrides `record_score()` and `_check_weight()` |
-| Overloading, the Python way | Default arguments: `record_score(score, out_of=100)`, `days_until(today=None)`. `*args`: `Course.add_assessments(*assessments)`. `**kwargs`: the `Sitting` and `ReadingAssignment` constructors. Operators: `Assessment.__lt__` (so `sorted(work)` puts the earliest first) and `Course.__len__` |
+| Polymorphism and overriding | `reminder_days()` differs by kind; `details()` gives a sitting's time and venue, a presentation's panel, a take-home exam's release date or a dissertation's word count; `first_work_day()` lets a take-home exam wait for its paper, and the `Scheduler` just calls it; `when()` says "due tomorrow" for coursework and "tomorrow" for a sitting; `Sitting.is_done()`; `label()` across the `TimeSlot` family; `message()` across the `Reminder` family; `load()`/`save()` in `JsonStorage` vs `PostgresStorage`; `ReadingAssignment` overrides `record_score()` and `_check_weight()` |
+| Overloading, the Python way | Default arguments: `record_score(score, out_of=100)`, `days_until(today=None)`. `*args`: `Course.add_assessments(*assessments)`. `**kwargs`: the constructors of `Sitting`, `ReadingAssignment` and the exam kinds, so `ProjectPresentation` passes the times and venue up to `Sitting` without listing them. Each kind's `extra_fields` names the form fields it needs, so the web form reads them without knowing the kind. Operators: `Assessment.__lt__` (so `sorted(work)` puts the earliest first) and `Course.__len__` |
 | Constructors and lifecycle | `__init__` in every class; alternative constructors `from_dict()`; `__str__`/`__repr__`; the context manager `with storage as planner:` (`Storage.__enter__`/`__exit__`) loads on entry and saves on exit only if nothing went wrong |
 | Error handling | Custom exceptions in `errors.py`; input checks in `validation.py`; `app.py` turns them into a flash message or a 404 page; a corrupt save file raises `StorageError` instead of being replaced with empty data, and `JsonStorage` writes through a temporary file so a crash can't leave half a file |
 | Testing | `unittest` suite in `tests/`. `test_uml.py` fails if the UML diagram falls out of step with the code; `test_demo.py` checks the demo data still loads |
@@ -111,7 +112,7 @@ python -m unittest -v
 `docs/uml.mmd` is the source. `tests/test_uml.py` fails if a class or public method in the code is missing from it, so update the diagram whenever you change a class. To re-render the image:
 
 ```bash
-npx -p @mermaid-js/mermaid-cli mmdc -i docs/uml.mmd -o docs/uml.png -s 3 -t neutral -b white
+npx -p @mermaid-js/mermaid-cli mmdc -i docs/uml.mmd -o docs/uml.png -s 3 -b white
 ```
 
 ## Deployment
@@ -129,7 +130,7 @@ To run the Postgres tests locally, point `TEST_DATABASE_URL` at a throwaway data
 
 StudyFlow was built with the help of Claude Code, an AI coding assistant made by Anthropic.
 
-- **Leon** wrote the concept note and set the requirements and product decisions: a web app hosted on Vercel, single user with no login, the kinds of assessment (graded and reading assignments, online and physical CATs, exams), and exam times and venues.
+- **Leon** wrote the concept note and set the requirements and product decisions: a web app hosted on Vercel, single user with no login, the kinds of assessment (graded and reading assignments, online and physical CATs, and written exams, project presentations to a panel, take-home exams and dissertations), and exam times and venues.
 - **Claude** proposed the technical design where Leon left the choice open (the storage classes, in-app reminders, `unittest`), and wrote the code, tests and documentation, explaining the object-oriented reasoning behind each choice.
 
 Leon is responsible for understanding, explaining and defending every part of the code.
