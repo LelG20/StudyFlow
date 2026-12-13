@@ -11,15 +11,34 @@
     .score-form { display: flex; align-items: center; gap: .35rem; }
     .score-form input { width: 4.5rem; padding: .35rem .5rem; }
     .tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--rule); margin-bottom: 1rem; }
-    .tabs a { padding: .55rem 1rem; text-decoration: none; color: var(--muted); font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -1px; }
-    .tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--pen); }
+    .tabs label { padding: .55rem 1rem; color: var(--muted); font-weight: 600; cursor: pointer;
+                  border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .2s, border-color .2s; }
+    .tabs label:hover { color: var(--ink); }
     .segmented { display: inline-flex; background: var(--wash); border: 1px solid var(--rule); border-radius: 10px; padding: 3px; margin-bottom: .9rem; }
-    .segmented a { padding: .35rem .9rem; border-radius: 7px; text-decoration: none; color: var(--muted); font-weight: 600; font-size: .9rem; }
-    .segmented a[aria-current="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+    .segmented label { padding: .35rem .9rem; border-radius: 7px; color: var(--muted); font-weight: 600; font-size: .9rem; cursor: pointer; transition: color .2s; }
+    .segmented label:hover { color: var(--ink); }
+    .segmented label.on { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); animation: pill-in .25s ease-out; }
+    /* The add form switches without reloading: one hidden radio button per kind,
+       and CSS shows the form (and marks the tab) of whichever radio is checked. */
+    .adder-radio { position: absolute; opacity: 0; pointer-events: none; }
+    .adder-form { display: none; }
+    {% from "_assessment_form.html" import tab_groups %}
+    {% for name, _, kinds in tab_groups %}{% for kind in kinds %}
+    #add-{{ kind }}:checked ~ .adder-forms [data-kind="{{ kind }}"] { display: block; animation: form-in .25s ease-out; }
+    #add-{{ kind }}:checked ~ .tabs [data-tab="{{ name }}"] { color: var(--ink); border-bottom-color: var(--pen); }
+    #add-{{ kind }}:focus-visible ~ .tabs [data-tab="{{ name }}"],
+    #add-{{ kind }}:focus-visible ~ .adder-forms [data-kind="{{ kind }}"] .segmented .on { outline: 2px solid var(--pen); outline-offset: 2px; }
+    {% endfor %}{% endfor %}
+    @keyframes form-in { from { opacity: 0; transform: translateY(6px); } }
+    @keyframes pill-in { from { background: transparent; box-shadow: none; } }
+    @media (prefers-reduced-motion: reduce) {
+      .adder-form, .segmented label.on { animation: none !important; }
+      .tabs label, .segmented label { transition: none; }
+    }
     .danger-zone { margin-top: 2.5rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 {% endblock %}
 {% block content %}
-{% from "_assessment_form.html" import forms, fields %}
+{% from "_assessment_form.html" import forms, fields, tab_groups %}
 {% set grade = course.current_grade() %}
 {% set graded = course.graded_weight() %}
 {% set planned = course.total_weight() %}
@@ -117,31 +136,37 @@
 
 <section>
   <div class="section-head"><h2>Add to {{ course.code }}</h2></div>
-  {% set f = forms[adding] %}
-  <nav class="tabs" aria-label="What to add">
-    {% for name, first, members in [("Assignment", "GradedAssignment", ["GradedAssignment", "ReadingAssignment"]),
-                                    ("CAT", "OnlineCAT", ["OnlineCAT", "PhysicalCAT"]),
-                                    ("Exam", "Exam", ["Exam"])] %}
-    <a href="{{ url_for('course_page', course_id=course.id, add=first) }}"
-       {% if adding in members %}aria-current="page"{% endif %}>{{ name }}</a>
+  {# A radio button per kind; the tabs and pills below are its labels. #}
+  {% for name, _, kinds in tab_groups %}{% for kind in kinds %}
+  <input class="adder-radio" type="radio" name="adding" id="add-{{ kind }}" {% if kind == adding %}checked{% endif %}
+         aria-label="Add {{ dict(forms[kind].choices)[kind] ~ ' ' if forms[kind].choices }}{{ name }}">
+  {% endfor %}{% endfor %}
+  <nav class="tabs" aria-hidden="true">
+    {% for name, first, kinds in tab_groups %}
+    <label for="add-{{ first }}" data-tab="{{ name }}">{{ name }}</label>
     {% endfor %}
   </nav>
-  <form class="panel add-form {{ f.theme }}" method="post" action="{{ url_for('add_assessment', course_id=course.id) }}">
-    {% if f.choices %}
-    <div class="segmented" role="group" aria-label="Type">
-      {% for kind, label in f.choices %}
-      <a href="{{ url_for('course_page', course_id=course.id, add=kind) }}"
-         {% if kind == adding %}aria-current="true"{% endif %}>{{ label }}</a>
-      {% endfor %}
-    </div>
-    {% endif %}
-    <p class="form-intro">{{ f.intro }}</p>
-    <input type="hidden" name="kind" value="{{ adding }}">
-    <div class="form-grid">
-      {{ fields(adding) }}
-      <button class="btn-primary">Add {{ f.button }}</button>
-    </div>
-  </form>
+  <div class="adder-forms">
+    {% for _, _, kinds in tab_groups %}{% for kind in kinds %}
+    {% set f = forms[kind] %}
+    <form class="panel add-form adder-form {{ f.theme }}" data-kind="{{ kind }}" method="post"
+          action="{{ url_for('add_assessment', course_id=course.id) }}">
+      {% if f.choices %}
+      <div class="segmented" aria-hidden="true">
+        {% for choice, label in f.choices %}
+        <label for="add-{{ choice }}" {% if choice == kind %}class="on"{% endif %}>{{ label }}</label>
+        {% endfor %}
+      </div>
+      {% endif %}
+      <p class="form-intro">{{ f.intro }}</p>
+      <input type="hidden" name="kind" value="{{ kind }}">
+      <div class="form-grid">
+        {{ fields(kind) }}
+        <button class="btn-primary">Add {{ f.button }}</button>
+      </div>
+    </form>
+    {% endfor %}{% endfor %}
+  </div>
 </section>
 
 <div class="panel danger-zone">

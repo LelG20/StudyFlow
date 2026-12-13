@@ -73,12 +73,19 @@ class WebAppTests(unittest.TestCase):
         self.assertIn("0 of 1 assessments done", page)
 
     def test_each_kind_has_its_own_form(self):
+        # All five forms are on the page; CSS shows one, so switching needs no reload.
         course_url = self.add_course()
-        page = self.client.get(course_url + "?add=ReadingAssignment").get_data(as_text=True)
-        self.assertIn("Read by", page)
-        self.assertNotIn('name="weight"', page)  # reading carries no weight
         page = self.client.get(course_url + "?add=PhysicalCAT").get_data(as_text=True)
-        self.assertIn("Sitting on", page)
+        forms = {}
+        for chunk in page.split('<form class="panel add-form')[1:]:
+            kind = chunk.split('data-kind="')[1].split('"')[0]
+            forms[kind] = chunk.split("</form>")[0]
+        self.assertEqual(set(forms), {"GradedAssignment", "ReadingAssignment",
+                                      "OnlineCAT", "PhysicalCAT", "Exam"})
+        self.assertIn("Read by", forms["ReadingAssignment"])
+        self.assertNotIn('name="weight"', forms["ReadingAssignment"])  # reading carries no weight
+        self.assertIn("Sitting on", forms["PhysicalCAT"])
+        self.assertIn('id="add-PhysicalCAT" checked', page)  # ?add= picks the form shown first
 
     def test_reading_and_upcoming_exam(self):
         course_url = self.add_course()

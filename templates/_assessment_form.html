@@ -3,6 +3,10 @@
    Exams and physical CATs work the same way, so their forms match. #}
 {% set assignment_choices = [("GradedAssignment", "Graded"), ("ReadingAssignment", "Reading")] %}
 {% set cat_choices = [("OnlineCAT", "Online"), ("PhysicalCAT", "Physical")] %}
+{# The add form's tabs: (tab name, the kind it opens on, the kinds it covers). #}
+{% set tab_groups = [("Assignment", "GradedAssignment", ["GradedAssignment", "ReadingAssignment"]),
+                     ("CAT", "OnlineCAT", ["OnlineCAT", "PhysicalCAT"]),
+                     ("Exam", "Exam", ["Exam"])] %}
 {% set forms = {
   "GradedAssignment": {"theme": "assignment", "choices": assignment_choices, "button": "assignment",
       "intro": "Work you hand in by a due date and get marked on.",
