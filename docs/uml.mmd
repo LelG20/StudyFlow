@@ -24,7 +24,6 @@ property (+name); properties are left out for readability."
         +reminder_days()* int
         +when(today=None)* str
         +details() str
-        +first_work_day(today=None) date
         +is_done(today=None) bool
         #_check_weight(weight)
         +record_score(score, out_of=100)
@@ -78,12 +77,11 @@ property (+name); properties are left out for readability."
         +details() str
         +to_dict() dict
     }
-    class TakeHomeExam {
+    class OnlineProctoredExam {
         +extra_fields: tuple$
-        -_released: date
-        +#95;#95;init#95;#95;(title, date, weight, estimated_hours, released, **kwargs)
+        -_platform: str
+        +#95;#95;init#95;#95;(title, date, weight, estimated_hours, platform="", **kwargs)
         +reminder_days() int
-        +first_work_day(today=None) date
         +details() str
         +to_dict() dict
     }
@@ -101,10 +99,10 @@ property (+name); properties are left out for readability."
     Coursework <|-- GradedAssignment
     Coursework <|-- ReadingAssignment
     Coursework <|-- OnlineCAT
-    Coursework <|-- TakeHomeExam
     Coursework <|-- Dissertation
     Sitting <|-- PhysicalCAT
     Sitting <|-- Exam
+    Sitting <|-- OnlineProctoredExam
     Sitting <|-- ProjectPresentation
 
     class Course {
@@ -305,7 +303,7 @@ property (+name); properties are left out for readability."
     style PhysicalCAT fill:#e8f5e9,stroke:#2e7d32
     style Exam fill:#e8f5e9,stroke:#2e7d32
     style ProjectPresentation fill:#e8f5e9,stroke:#2e7d32
-    style TakeHomeExam fill:#e8f5e9,stroke:#2e7d32
+    style OnlineProctoredExam fill:#e8f5e9,stroke:#2e7d32
     style Dissertation fill:#e8f5e9,stroke:#2e7d32
     style Course fill:#e8f5e9,stroke:#2e7d32
     style Planner fill:#e8f5e9,stroke:#2e7d32

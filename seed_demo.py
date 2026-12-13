@@ -12,8 +12,8 @@ from datetime import timedelta
 
 from app import get_storage
 from studyflow import clock
-from studyflow.assessments import (Exam, GradedAssignment, OnlineCAT, PhysicalCAT,
-                                   ProjectPresentation, ReadingAssignment, TakeHomeExam)
+from studyflow.assessments import (Exam, GradedAssignment, OnlineCAT, OnlineProctoredExam,
+                                   PhysicalCAT, ProjectPresentation, ReadingAssignment)
 from studyflow.course import Course
 from studyflow.planner import Planner
 from studyflow.schedule import ClassSession, Commitment
@@ -48,7 +48,8 @@ def build_demo():
         midterm,
         GradedAssignment("RPC lab report", day(-1), 15, 5),  # overdue: shows a red reminder
         GradedAssignment("Consensus essay", day(4), 20, 6),
-        TakeHomeExam("Take-home final", day(12), 40, 8, released=day(10)),
+        OnlineProctoredExam("Final exam", day(12), 40, 8, start="14:00", end="16:00",
+                            platform="Moodle with Proctorio"),
     )
 
     db = planner.add_course(Course("BIT214", "Database Systems"))

@@ -1,7 +1,7 @@
 import unittest
 from datetime import date, datetime, time
 
-from studyflow.assessments import Exam, GradedAssignment, TakeHomeExam
+from studyflow.assessments import Exam, GradedAssignment
 from studyflow.course import Course
 from studyflow.errors import ValidationError
 from studyflow.planner import Planner
@@ -94,14 +94,6 @@ class SchedulerTests(unittest.TestCase):
         blocks, warnings = self.plan()
         self.assertEqual([(b.date.day, b.duration_hours) for b in blocks],
                          [(14, 3), (15, 3), (16, 1)])
-        self.assertEqual(warnings, [])
-
-    def test_take_home_exam_is_planned_after_its_paper_is_out(self):
-        # Paper out Wednesday 16th, due Friday 18th: work goes on Wed and Thu only.
-        paper = TakeHomeExam("Take-home", "2026-12-18", 40, 5, released="2026-12-16")
-        self.course.add_assessments(paper)
-        blocks, warnings = self.plan()
-        self.assertEqual([(b.date.day, b.duration_hours) for b in blocks], [(16, 3), (17, 2)])
         self.assertEqual(warnings, [])
 
     def test_warns_when_work_does_not_fit(self):

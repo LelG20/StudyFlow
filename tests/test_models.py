@@ -2,8 +2,8 @@ import unittest
 from datetime import date
 
 from studyflow.assessments import (Assessment, Dissertation, Exam, GradedAssignment, OnlineCAT,
-                                   PhysicalCAT, ProjectPresentation, ReadingAssignment,
-                                   TakeHomeExam)
+                                   OnlineProctoredExam, PhysicalCAT, ProjectPresentation,
+                                   ReadingAssignment)
 from studyflow.course import Course
 from studyflow.errors import NotFoundError, ValidationError
 
@@ -141,17 +141,19 @@ class ExamKindTests(unittest.TestCase):
         self.assertIsInstance(copy, ProjectPresentation)
         self.assertEqual(copy.to_dict(), demo.to_dict())
 
-    def test_take_home_exam_waits_for_its_paper(self):
-        paper = TakeHomeExam("Take-home", "2026-12-18", 40, 8, released="2026-12-15")
-        self.assertEqual(paper.when(TODAY), "due in 8 days")
-        self.assertEqual(paper.details(), "paper out Tue 15 Dec")
-        self.assertEqual(paper.first_work_day(TODAY), date(2026, 12, 15))
-        self.assertEqual(paper.first_work_day(date(2026, 12, 16)), date(2026, 12, 16))
-        self.assertEqual(Exam("Final", "2026-12-18", 40, 8).first_work_day(TODAY), TODAY)
-        self.assertEqual(Assessment.from_dict(paper.to_dict()).released, date(2026, 12, 15))
-        for released in ["2026-12-19", "", "soon"]:  # after the due date, missing, not a date
-            with self.subTest(released=released), self.assertRaises(ValidationError):
-                TakeHomeExam("Take-home", "2026-12-18", 40, 8, released=released)
+    def test_online_proctored_exam_is_a_sitting_on_a_platform(self):
+        exam = OnlineProctoredExam("Final", "2026-12-18", 40, 8, start="14:00", end="16:00",
+                                   platform=" Moodle with Proctorio ")
+        self.assertFalse(exam.has_deadline)
+        self.assertEqual(exam.when(TODAY), "in 8 days")  # sat on its day, never "due"
+        self.assertEqual(exam.details(), "14:00–16:00 online via Moodle with Proctorio")
+        self.assertEqual(OnlineProctoredExam("Final", "2026-12-18", 40, 8).details(), "online")
+        self.assertTrue(exam.is_done(date(2026, 12, 19)))  # done once its day has passed
+        copy = Assessment.from_dict(exam.to_dict())
+        self.assertIsInstance(copy, OnlineProctoredExam)
+        self.assertEqual(copy.to_dict(), exam.to_dict())
+        with self.assertRaises(ValidationError):  # Sitting still checks the times
+            OnlineProctoredExam("Final", "2026-12-18", 40, 8, start="16:00", end="14:00")
 
     def test_dissertation_supervisor_and_word_count(self):
         thesis = Dissertation("Thesis", "2027-04-01", 100, 120,
@@ -168,6 +170,7 @@ class ExamKindTests(unittest.TestCase):
         self.assertEqual(GradedAssignment.extra_fields, ())
         self.assertEqual(Exam.extra_fields, ("start", "end", "venue"))
         self.assertEqual(ProjectPresentation.extra_fields, ("start", "end", "venue", "panel"))
+        self.assertEqual(OnlineProctoredExam.extra_fields, ("start", "end", "platform"))
 
 
 class CourseTests(unittest.TestCase):

@@ -7,16 +7,17 @@ The kinds are grouped by how they behave, not by what they're called:
     │   ├── GradedAssignment
     │   ├── ReadingAssignment   (carries no weight, never marked)
     │   ├── OnlineCAT
-    │   ├── TakeHomeExam        (+ the day the paper is released)
     │   └── Dissertation        (+ supervisor and word count)
     └── Sitting (abstract): sat on a set day, so it's never "due" or "overdue"
         ├── PhysicalCAT
         ├── Exam                (a written exam in a hall)
+        ├── OnlineProctoredExam (sat online: a platform instead of a venue)
         └── ProjectPresentation (+ the panel you present to)
 
 A physical CAT works like an exam, so it sits next to Exam, not next to OnlineCAT.
-Likewise a take-home exam and a dissertation are handed in by a date, so they are
-Coursework, even though the web page lists them under "Exam".
+Likewise a dissertation is handed in by a date, so it is Coursework, even though
+the web page lists it under "Exam". An online proctored exam is sat at a set time,
+so it is a Sitting, even though it's done online.
 """
 
 import uuid
@@ -78,10 +79,6 @@ class Assessment(ABC):
     def details(self):
         """Extra facts shown next to the date: Sitting adds its time and venue."""
         return ""
-
-    def first_work_day(self, today=None):
-        """The first day study for it can be planned. TakeHomeExam overrides this."""
-        return today or clock.today()
 
     def is_done(self, today=None):
         """Finished, so it needs no more work. Sitting overrides this."""
@@ -346,6 +343,38 @@ class Exam(Sitting):
         return 7  # revision starts a week out
 
 
+class OnlineProctoredExam(Sitting):
+    """An exam sat online at a set time, watched through your webcam.
+    You sit it wherever you are, so it has a platform instead of a venue."""
+
+    display_name = "Online proctored exam"
+    extra_fields = ("start", "end", "platform")  # Sitting's times, but no venue
+
+    def __init__(self, title, date, weight, estimated_hours, platform="", **kwargs):
+        super().__init__(title, date, weight, estimated_hours, **kwargs)  # times go to Sitting
+        self._platform = str(platform or "").strip()
+
+    @property
+    def platform(self):
+        """Where you log in to sit it, e.g. "Moodle with Proctorio"."""
+        return self._platform
+
+    def reminder_days(self):
+        return 7  # revised for like a written exam
+
+    def details(self):
+        """Sitting's time, then where it's sat, e.g. "09:00–11:00 online via Moodle"."""
+        where = (f"online via {self._platform}"
+                 if self._platform else "online")
+        time = super().details()  # Sitting's "14:00–16:00", or "" if no time is set
+        return f"{time} {where}".strip()
+
+    def to_dict(self):
+        data = super().to_dict()
+        data["platform"] = self._platform
+        return data
+
+
 class ProjectPresentation(Sitting):
     """A project you build during the unit, then present to a panel on a set day.
     Its hours are the project work, planned before the presentation."""
@@ -375,40 +404,6 @@ class ProjectPresentation(Sitting):
     def to_dict(self):
         data = super().to_dict()
         data["panel"] = self._panel
-        return data
-
-
-class TakeHomeExam(Coursework):
-    """An exam paper released on one day and handed in by a due date.
-    The work is planned between the two, once the questions are out."""
-
-    display_name = "Take-home exam"
-    extra_fields = ("released",)
-
-    def __init__(self, title, date, weight, estimated_hours, released, **kwargs):
-        super().__init__(title, date, weight, estimated_hours, **kwargs)
-        released = require_date(released, "Release date")
-        if released > self.date:
-            raise ValidationError("The paper must be released on or before its due date.")
-        self._released = released
-
-    @property
-    def released(self):
-        return self._released
-
-    def reminder_days(self):
-        return 3
-
-    def first_work_day(self, today=None):
-        # Overrides Assessment: nothing to answer until the paper is out.
-        return max(super().first_work_day(today), self._released)
-
-    def details(self):
-        return f"paper out {self._released:%a %d %b}"
-
-    def to_dict(self):
-        data = super().to_dict()
-        data["released"] = self._released.isoformat()
         return data
 
 
@@ -456,6 +451,6 @@ class Dissertation(Coursework):
 
 # Used by from_dict() and the web form to turn a kind name into its class.
 ASSESSMENT_KINDS = {cls.__name__: cls for cls in
-                    (GradedAssignment, ReadingAssignment, OnlineCAT, TakeHomeExam,
-                     Dissertation, PhysicalCAT, Exam, ProjectPresentation)}
+                    (GradedAssignment, ReadingAssignment, OnlineCAT, Dissertation,
+                     PhysicalCAT, Exam, OnlineProctoredExam, ProjectPresentation)}
 _OLD_KIND_NAMES = {"Assignment": "GradedAssignment", "Quiz": "OnlineCAT"}

@@ -5,11 +5,11 @@
 {% set assignment_choices = [("GradedAssignment", "Graded"), ("ReadingAssignment", "Reading")] %}
 {% set cat_choices = [("OnlineCAT", "Online"), ("PhysicalCAT", "Physical")] %}
 {% set exam_choices = [("Exam", "Written"), ("ProjectPresentation", "Project"),
-                       ("TakeHomeExam", "Take-home"), ("Dissertation", "Dissertation")] %}
+                       ("OnlineProctoredExam", "Online proctored"), ("Dissertation", "Dissertation")] %}
 {# The add form's tabs: (tab name, the kind it opens on, the kinds it covers). #}
 {% set tab_groups = [("Assignment", "GradedAssignment", ["GradedAssignment", "ReadingAssignment"]),
                      ("CAT", "OnlineCAT", ["OnlineCAT", "PhysicalCAT"]),
-                     ("Exam", "Exam", ["Exam", "ProjectPresentation", "TakeHomeExam", "Dissertation"])] %}
+                     ("Exam", "Exam", ["Exam", "ProjectPresentation", "OnlineProctoredExam", "Dissertation"])] %}
 {% set forms = {
   "GradedAssignment": {"theme": "assignment", "choices": assignment_choices, "button": "assignment",
       "intro": "Work you hand in by a due date and get marked on.",
@@ -30,9 +30,10 @@
       "intro": "A project you build during the unit and present to a panel on a set day. Your project work is planned before it.",
       "placeholder": "e.g. StudyFlow final project", "date": "Presenting on", "weighted": true, "hours": "Hours of project work",
       "sitting": true, "panel": true},
-  "TakeHomeExam": {"theme": "sitting", "choices": exam_choices, "button": "take-home exam",
-      "intro": "A paper released on one day and handed in by a due date. Your work is planned between the two.",
-      "placeholder": "e.g. Take-home final", "date": "Hand in by", "weighted": true, "hours": "Hours of work", "released": true},
+  "OnlineProctoredExam": {"theme": "sitting", "choices": exam_choices, "button": "exam",
+      "intro": "Sat online at a set time while you're watched through your webcam. Your revision is planned before it.",
+      "placeholder": "e.g. Final exam", "date": "Sitting on", "weighted": true, "hours": "Hours of revision",
+      "sitting": true, "online": true},
   "Dissertation": {"theme": "sitting", "choices": exam_choices, "button": "dissertation",
       "intro": "A long piece of research writing, handed in by a due date. Your writing is planned in the weeks before it.",
       "placeholder": "e.g. Final-year dissertation", "date": "Hand in by", "weighted": true, "hours": "Hours of writing",
@@ -43,14 +44,15 @@
 {% macro fields(kind, a=none) %}
 {% set f = forms[kind] %}
 <label class="grow">Title <input name="title" placeholder="{{ f.placeholder }}" value="{{ a.title if a }}" required></label>
-{% if f.released %}
-<label>Paper out on <input type="date" name="released" value="{{ a.released.isoformat() if a }}" required></label>
-{% endif %}
 <label>{{ f.date }} <input type="date" name="date" value="{{ a.date.isoformat() if a }}" required></label>
 {% if f.sitting %}
 <label>Starts <input type="time" name="start" value="{{ a.start.strftime('%H:%M') if a and a.start }}" required></label>
 <label>Ends <input type="time" name="end" value="{{ a.end.strftime('%H:%M') if a and a.end }}" required></label>
+{% if f.online %}
+<label class="grow">Platform <input name="platform" placeholder="e.g. Moodle with Proctorio" value="{{ a.platform if a }}"></label>
+{% else %}
 <label>Venue <input class="venue" name="venue" placeholder="e.g. LT2" value="{{ a.venue if a }}"></label>
+{% endif %}
 {% endif %}
 {% if f.panel %}
 <label class="grow">Panel <input name="panel" placeholder="e.g. Dr Otieno, Ms Wanjiru" value="{{ a.panel if a }}"></label>

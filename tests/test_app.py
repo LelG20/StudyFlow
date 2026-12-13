@@ -82,9 +82,10 @@ class WebAppTests(unittest.TestCase):
             forms[kind] = chunk.split("</form>")[0]
         self.assertEqual(set(forms), {"GradedAssignment", "ReadingAssignment", "OnlineCAT",
                                       "PhysicalCAT", "Exam", "ProjectPresentation",
-                                      "TakeHomeExam", "Dissertation"})
+                                      "OnlineProctoredExam", "Dissertation"})
         self.assertIn('name="panel"', forms["ProjectPresentation"])
-        self.assertIn('name="released"', forms["TakeHomeExam"])
+        self.assertIn('name="platform"', forms["OnlineProctoredExam"])
+        self.assertNotIn('name="venue"', forms["OnlineProctoredExam"])  # sat wherever you are
         self.assertIn('name="supervisor"', forms["Dissertation"])
         self.assertIn("Read by", forms["ReadingAssignment"])
         self.assertNotIn('name="weight"', forms["ReadingAssignment"])  # reading carries no weight
@@ -97,7 +98,8 @@ class WebAppTests(unittest.TestCase):
         for data in [
             {"kind": "ProjectPresentation", "title": "Final project", "start": "10:00",
              "end": "10:30", "venue": "Lab 3", "panel": "Dr A, Dr B"},
-            {"kind": "TakeHomeExam", "title": "Take-home", "released": (soon - timedelta(days=3)).isoformat()},
+            {"kind": "OnlineProctoredExam", "title": "Online final", "start": "14:00",
+             "end": "16:00", "platform": "Moodle"},
             {"kind": "Dissertation", "title": "Thesis", "supervisor": "Dr C", "word_count": "8000"},
         ]:
             data.update(date=soon.isoformat(), weight="20", estimated_hours="5")
@@ -105,7 +107,7 @@ class WebAppTests(unittest.TestCase):
             self.assertEqual(response.status_code, 302, data["kind"])
         page = self.client.get(course_url).get_data(as_text=True)
         self.assertIn("10:00–10:30 in Lab 3 · panel: Dr A, Dr B", page)
-        self.assertIn("paper out " + (soon - timedelta(days=3)).strftime("%a %d %b"), page)
+        self.assertIn("14:00–16:00 online via Moodle", page)
         self.assertIn("8,000 words · supervisor: Dr C", page)
         self.assertIn("Project presentation", page)
 
