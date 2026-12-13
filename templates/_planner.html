@@ -17,6 +17,9 @@
 {% endif %}
 {% endmacro %}
 
+{# The kind of assessment as a tag, outlined in the kind's colour. #}
+{% macro kind_tag(a) %}<span class="kind-pill {{ a.kind }}">{{ a.display_name }}</span>{% endmacro %}
+
 {# A course's code as a tag in the course's colour, linking to the course. #}
 {% macro course_tag(course) %}
 <a class="tag" style="--c: {{ course_colour(course) }}" href="{{ url_for('course_page', course_id=course.id) }}">{{ course.code }}</a>
@@ -37,11 +40,11 @@
 <h3 class="group">{{ group }}</h3>
 <ul class="items">
   {% for r in items %}
-  <li class="item">
+  <li class="item" style="--c: {{ course_colour(r.course) }}">
     {{ marker(r.course, r.assessment) }}
     <div>
       <a class="todo-text" href="{{ url_for('edit_assessment_page', course_id=r.course.id, assessment_id=r.assessment.id) }}">{{ r.message() }}</a>
-      <div class="meta">{{ course_tag(r.course) }}<span>{{ r.assessment.display_name }}</span>
+      <div class="meta">{{ course_tag(r.course) }}{{ kind_tag(r.assessment) }}
         {% if r.assessment.weight %}<span>{{ "%g"|format(r.assessment.weight) }}% of the grade</span>{% endif %}</div>
     </div>
   </li>
@@ -67,11 +70,11 @@
 {% if next_exam %}
 {% set course, exam = next_exam %}
 <ul class="items">
-  <li class="item">
+  <li class="item" style="--c: {{ course_colour(course) }}">
     {{ marker(course, exam) }}
     <div>
       <a class="item-title" href="{{ url_for('edit_assessment_page', course_id=course.id, assessment_id=exam.id) }}">{{ exam.title }}</a>
-      <div class="meta">{{ course_tag(course) }}<span class="time">{{ exam.when()|capitalize }}</span>
+      <div class="meta">{{ course_tag(course) }}{{ kind_tag(exam) }}<span class="time">{{ exam.when()|capitalize }}</span>
         {% if exam.details() %}<span>{{ exam.details() }}</span>{% endif %}</div>
     </div>
   </li>

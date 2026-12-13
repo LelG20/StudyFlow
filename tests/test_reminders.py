@@ -124,6 +124,14 @@ class DashboardTests(unittest.TestCase):
         day, work, study_hours = weeks[2][0]                 # Monday 14 December
         self.assertEqual((day, [a for _, a in work], study_hours), (MONDAY, [final], 2))
 
+    def test_planner_finds_a_course(self):
+        essay = GradedAssignment("Essay", "2026-12-16", 20, 2)
+        self.course.add_assessments(essay)
+        self.assertIs(self.planner.find_course(" bit223 "), self.course)  # how a class names it
+        self.assertIsNone(self.planner.find_course("Church"))
+        self.assertIs(self.planner.course_of(essay), self.course)
+        self.assertIsNone(self.planner.course_of(GradedAssignment("Other", "2026-12-16", 10, 1)))
+
     def test_planner_totals(self):
         done = GradedAssignment("Done", "2026-12-20", 20, 4)
         done.mark_completed()

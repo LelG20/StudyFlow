@@ -89,7 +89,8 @@
       <span class="d">{{ day.strftime("%a %d") }}</span>
       <span><a class="tag" style="--c: {{ course_colour(course) }}" href="{{ url_for('course_page', course_id=course.id) }}">{{ course.code }}</a>
         <a href="{{ url_for('edit_assessment_page', course_id=course.id, assessment_id=a.id) }}">{{ a.title }}</a>
-        <span class="muted small">{{ a.display_name }}{% if a.details() %}, {{ a.details() }}{% endif %}</span></span>
+        <span class="kind-pill {{ a.kind }}">{{ a.display_name }}</span>
+        {% if a.details() %}<span class="muted small">{{ a.details() }}</span>{% endif %}</span>
     </li>
     {% endfor %}{% endfor %}{% endfor %}
   </ul>

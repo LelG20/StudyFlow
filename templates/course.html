@@ -62,7 +62,7 @@
       <tr>
         <td class="title-cell">
           <strong>{{ a.title }}</strong>
-          <span class="kind-pill {{ forms[a.kind].theme }}">{{ a.display_name }}</span>
+          <span class="kind-pill {{ a.kind }}">{{ a.display_name }}</span>
           {% if a.is_overdue() %}<span class="badge overdue">Overdue</span>
           {% elif a.is_due_soon() %}<span class="badge soon">{{ "Due soon" if a.has_deadline else "Coming up" }}</span>
           {% elif a.is_done() %}<span class="badge done">{{ "Done" if a.has_deadline else "Sat" }}</span>{% endif %}

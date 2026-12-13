@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_planner.html" import marker, course_tag, todo, styles as planner_styles with context %}
+{% from "_planner.html" import marker, course_tag, kind_tag, todo, styles as planner_styles with context %}
 {% block title %}Today · StudyFlow{% endblock %}
 {% block styles %}
     {{ planner_styles() }}
@@ -127,7 +127,10 @@
     {% for slot in today_slots %}
     {% set is_past = slot.end <= now.time() %}
     {% set is_now = slot.start <= now.time() < slot.end %}
-    <li>
+    {# Classes name their course by code; exams and study belong to an assessment's course #}
+    {% set c = g.planner.find_course(slot.name) if slot.kind == "ClassSession"
+               else g.planner.course_of(slot.assessment) if slot.assessment is defined else none %}
+    <li {% if c %}style="--c: {{ course_colour(c) }}"{% endif %}>
       <time class="{{ 'past' if is_past }}">{{ slot.start.strftime("%H:%M") }}–{{ slot.end.strftime("%H:%M") }}</time>
       {% if slot.kind == "StudyBlock" %}<span class="marker study-marker" aria-hidden="true"></span>
       {% elif slot.kind == "SittingSlot" %}<span class="marker dot-marker" aria-hidden="true"></span>
@@ -135,8 +138,9 @@
       <div class="{{ 'past' if is_past }}">
         <span class="item-title">{{ slot.label() }}</span>
         <div class="meta">
-          {% if slot.kind == "StudyBlock" %}<span>{{ slot.assessment.display_name }}, {{ slot.assessment.when(now.date()) }}</span>
-          {% elif slot.kind == "SittingSlot" %}<span>{{ slot.assessment.venue or "Venue not set" }}</span><span>{{ "%g"|format(slot.assessment.weight) }}% of the grade</span>
+          {% if c %}{{ course_tag(c) }}{% endif %}
+          {% if slot.kind == "StudyBlock" %}{{ kind_tag(slot.assessment) }}<span>{{ slot.assessment.when(now.date()) }}</span>
+          {% elif slot.kind == "SittingSlot" %}{{ kind_tag(slot.assessment) }}<span>{{ slot.assessment.venue or "Venue not set" }}</span><span>{{ "%g"|format(slot.assessment.weight) }}% of the grade</span>
           {% elif slot.kind == "ClassSession" %}<span>Class</span>
           {% else %}<span>Commitment</span>{% endif %}
         </div>

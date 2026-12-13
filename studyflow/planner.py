@@ -30,6 +30,21 @@ class Planner:
     def remove_course(self, course_id):
         self._courses.remove(self.get_course(course_id))
 
+    def find_course(self, code):
+        """The course with this code, ignoring letter case, or None.
+        A timetabled class names its course by code, e.g. "BIT223"."""
+        for course in self._courses:
+            if course.code.lower() == code.strip().lower():
+                return course
+        return None
+
+    def course_of(self, assessment):
+        """The course an assessment belongs to, or None."""
+        for course in self._courses:
+            if assessment in course.assessments:  # `in` compares identity: Assessment has no __eq__
+                return course
+        return None
+
     def all_assessments(self):
         return [a for course in self._courses for a in course.assessments]
 

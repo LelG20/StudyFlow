@@ -12,7 +12,7 @@
 <a class="back" href="{{ url_for('course_page', course_id=course.id) }}">← {{ course.code }} {{ course.name }}</a>
 <div class="page-header">
   <div>
-    <p class="kind-line"><span class="tag" style="--c: {{ course_colour(course) }}">{{ course.code }}</span><span class="kind-pill {{ f.theme }}">{{ a.display_name }}</span></p>
+    <p class="kind-line"><span class="tag" style="--c: {{ course_colour(course) }}">{{ course.code }}</span><span class="kind-pill {{ a.kind }}">{{ a.display_name }}</span></p>
     <h1>Edit {{ a.title }}</h1>
   </div>
 </div>

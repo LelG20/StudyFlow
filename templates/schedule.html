@@ -12,12 +12,13 @@
     .tt-gutter span { position: absolute; right: .45rem; transform: translateY(-.55em); font-size: .74rem; color: var(--muted); font-variant-numeric: tabular-nums; }
     .tt-gutter span:first-child { transform: none; }
     .tt-slot { position: absolute; left: 3px; right: 3px; overflow: hidden; border-radius: 7px; padding: .25rem 1.4rem .25rem .45rem; font-size: .76rem; line-height: 1.25; }
-    .tt-slot.ClassSession { background: #dfe5fa; color: #1f327f; border-left: 3px solid var(--pen); }
-    .tt-slot.Commitment { background: #eceef3; color: var(--ink); border-left: 3px solid #9aa2b6; }
+    /* A class takes its course's colour (matched by course code); other commitments are grey */
+    .tt-slot.ClassSession { background: color-mix(in srgb, var(--c, var(--pen)) 18%, white); color: var(--ink); border-left: 4px solid var(--c, var(--pen)); }
+    .tt-slot.Commitment { background: #eceef3; color: var(--ink); border-left: 4px solid #9aa2b6; }
     .tt-slot strong { display: block; font-size: .8rem; }
     .tt-slot form { position: absolute; top: .1rem; right: .1rem; }
     .tt-slot .btn-icon { width: 1.3rem; height: 1.3rem; padding: 0; font-size: .95rem; color: inherit; }
-    .key { display: flex; gap: 1.25rem; margin-top: .9rem; font-size: .84rem; color: var(--muted); }
+    .key { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; margin-top: .9rem; font-size: .84rem; color: var(--muted); }
     .key i { display: inline-block; width: .7rem; height: .7rem; border-radius: 3px; margin-right: .4rem; vertical-align: -1px; }
 {% endblock %}
 
@@ -48,7 +49,8 @@
     <div class="tt-day {{ 'weekend' if day_index > 4 }}" aria-label="{{ name }}">
       {% for slot in planner.slots if slot.day == day_index %}
       {% set top = (slot.start.hour * 60 + slot.start.minute - first_hour * 60) / 60 %}
-      <div class="tt-slot {{ slot.kind }}" style="top: {{ top * 3 }}rem; height: {{ slot.duration_hours * 3 }}rem">
+      {% set c = planner.find_course(slot.name) if slot.kind == "ClassSession" else none %}
+      <div class="tt-slot {{ slot.kind }}" style="top: {{ top * 3 }}rem; height: {{ slot.duration_hours * 3 }}rem;{% if c %} --c: {{ course_colour(c) }}{% endif %}">
         <strong>{{ slot.label() }}</strong>
         {{ slot.start.strftime("%H:%M") }}–{{ slot.end.strftime("%H:%M") }}
         <form method="post" action="{{ url_for('delete_slot', slot_id=slot.id) }}"
@@ -62,7 +64,7 @@
   </div>
 </div>
 <div class="key">
-  <span><i style="background: var(--pen)"></i>Class</span>
+  {% for c in planner.courses %}<span><i style="background: {{ course_colour(c) }}"></i>{{ c.code }} class</span>{% endfor %}
   <span><i style="background: #9aa2b6"></i>Other commitment</span>
 </div>
 {% if not planner.slots %}

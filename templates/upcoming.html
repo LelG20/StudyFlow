@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_planner.html" import marker, course_tag, todo, styles as planner_styles with context %}
+{% from "_planner.html" import marker, course_tag, kind_tag, todo, styles as planner_styles with context %}
 {% block title %}Upcoming · StudyFlow{% endblock %}
 {% block styles %}
     {{ planner_styles() }}
@@ -42,21 +42,21 @@
     {% for course, item in entries %}
     {% if item.kind == "StudyBlock" %}
     {% set a = item.assessment %}
-    <li class="item study">
+    <li class="item study" style="--c: {{ course_colour(course) }}">
       <span class="marker study-marker" aria-hidden="true"></span>
       <div>
         <span class="item-title">{{ item.label() }}</span>
         <div class="meta">
           <span class="time">{{ item.start.strftime("%H:%M") }}–{{ item.end.strftime("%H:%M") }}</span>
           {{ course_tag(course) }}
-          <span>{{ a.display_name }} {{ "due" if a.has_deadline else "sat" }} {{ a.date.strftime("%a %d %b") }}</span>
+          {{ kind_tag(a) }}<span>{{ "due" if a.has_deadline else "sat" }} {{ a.date.strftime("%a %d %b") }}</span>
         </div>
       </div>
       <span class="item-side"><b>{{ item.duration_hours|hours }}</b></span>
     </li>
     {% else %}
     {% set a = item %}
-    <li class="item {{ 'done' if a.is_done() }}">
+    <li class="item {{ 'done' if a.is_done() }}" style="--c: {{ course_colour(course) }}">
       {{ marker(course, a) }}
       <div>
         <a class="item-title" href="{{ url_for('edit_assessment_page', course_id=course.id, assessment_id=a.id) }}">{{ a.title }}</a>
@@ -64,7 +64,7 @@
           {% if a.has_deadline %}<span class="{{ 'late' if a.is_overdue() }}">{{ "Done" if a.is_done() else a.when()|capitalize }}</span>
           {% else %}<span class="time">{{ a.details() or "Time not set" }}</span>{% endif %}
           {{ course_tag(course) }}
-          <span class="pill">{{ a.display_name }}</span>
+          {{ kind_tag(a) }}
         </div>
       </div>
       <span class="item-side">

@@ -30,6 +30,7 @@ Students can forget or lose track of assignments for many reasons, including com
   - *Upcoming*: the next 30 days, day by day. Tick work off as you hand it in.
   - *Calendar*: a month view, coloured by course, with the hours of study planned each day.
   - *Timetable*: the weekly classes and commitments, as a week grid.
+- **Colour coding.** Each course has its own colour, carried by its tag and by everything tied to it: its classes on the timetable, its exams and CATs, and its study sessions. Each kind of assessment (assignment, reading, online CAT, physical CAT, exam) has an outlined tag in its own colour, so it never looks like a course tag. A class is matched to its course by the course code.
 
 ## Screenshots
 
