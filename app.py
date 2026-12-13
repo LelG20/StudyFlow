@@ -4,20 +4,34 @@ Run locally:  flask --app app run --debug
 """
 
 import os
+from datetime import date, timedelta
 
-from flask import Flask, abort, flash, redirect, render_template, request, url_for
+from flask import Flask, abort, flash, g, redirect, render_template, request, url_for
 
 from studyflow import clock
 from studyflow.assessments import ASSESSMENT_KINDS
 from studyflow.course import Course
 from studyflow.errors import NotFoundError, StudyFlowError
 from studyflow.reminders import Dashboard
-from studyflow.schedule import DAY_NAMES, WEEKLY_SLOT_KINDS, Scheduler
+from studyflow.schedule import DAY_NAMES, WEEKLY_SLOT_KINDS
 from studyflow.storage import JsonStorage, PostgresStorage
 
 app = Flask(__name__)
 # shortcut: fixed fallback key only signs flash messages; set SECRET_KEY if login is ever added.
 app.secret_key = os.environ.get("SECRET_KEY", "studyflow-dev")
+
+
+# One colour per course, given out in a fixed order (checked for colour-blind separation).
+COURSE_COLOURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"]
+
+
+@app.context_processor
+def page_helpers():
+    """Values every template can use, such as the sidebar's course colours."""
+    def course_colour(course):
+        # shortcut: colours repeat after 7 courses; add more if students take more at once.
+        return COURSE_COLOURS[g.planner.courses.index(course) % len(COURSE_COLOURS)]
+    return {"today": clock.today(), "course_colour": course_colour}
 
 
 @app.template_filter("hours")
@@ -34,6 +48,21 @@ def assessment_fields(form, kind):
     if not kind.has_deadline:  # exams and physical CATs also have times and a venue
         fields.update(start=form["start"], end=form["end"], venue=form.get("venue", ""))
     return fields
+
+
+def load_planner():
+    """Load the saved planner. It is also kept in `g` so the sidebar can list the courses."""
+    g.planner = get_storage().load()
+    return g.planner
+
+
+def back_to(default):
+    """Redirect to the page a form was sent from (its `next` field) if that is a page
+    of this site, otherwise to `default`. Checking stops links that send people elsewhere."""
+    target = request.form.get("next", "")
+    if target.startswith("/") and not target.startswith(("//", "/\\")):
+        return redirect(target)
+    return redirect(default)
 
 
 def get_storage():
@@ -58,8 +87,30 @@ def user_error(error):
 
 @app.get("/")
 def index():
-    planner = get_storage().load()
+    planner = load_planner()
     return render_template("index.html", planner=planner, dashboard=Dashboard(planner))
+
+
+@app.get("/upcoming")
+def upcoming_page():
+    planner = load_planner()
+    return render_template("upcoming.html", planner=planner, dashboard=Dashboard(planner))
+
+
+@app.get("/calendar")
+def calendar_page():
+    planner = load_planner()
+    # ?month=2026-12 picks the month; anything else shows this month.
+    try:
+        first = date.fromisoformat(request.args.get("month", "") + "-01")
+    except ValueError:
+        first = clock.today().replace(day=1)
+    if not 2000 <= first.year <= 2100:
+        first = clock.today().replace(day=1)
+    previous = (first - timedelta(days=1)).replace(day=1)
+    following = (first + timedelta(days=31)).replace(day=1)
+    return render_template("calendar.html", first=first, previous=previous, following=following,
+                           weeks=Dashboard(planner).month(first.year, first.month))
 
 
 @app.post("/courses")
@@ -78,7 +129,7 @@ def delete_course(course_id):
 
 @app.get("/courses/<course_id>")
 def course_page(course_id):
-    course = get_storage().load().get_course(course_id)
+    course = load_planner().get_course(course_id)
     # Which "add" form to show, e.g. ?add=PhysicalCAT. Each kind has its own form.
     adding = request.args.get("add", "GradedAssignment")
     if adding not in ASSESSMENT_KINDS:
@@ -100,7 +151,7 @@ def add_assessment(course_id):
 
 @app.get("/courses/<course_id>/assessments/<assessment_id>/edit")
 def edit_assessment_page(course_id, assessment_id):
-    course = get_storage().load().get_course(course_id)
+    course = load_planner().get_course(course_id)
     return render_template("edit_assessment.html", course=course,
                            a=course.get_assessment(assessment_id))
 
@@ -129,7 +180,7 @@ def record_score(course_id, assessment_id):
 def complete_assessment(course_id, assessment_id):
     with get_storage() as planner:
         planner.get_course(course_id).get_assessment(assessment_id).mark_completed()
-    return redirect(url_for("course_page", course_id=course_id))
+    return back_to(url_for("course_page", course_id=course_id))
 
 
 @app.post("/courses/<course_id>/assessments/<assessment_id>/delete")
@@ -141,13 +192,12 @@ def delete_assessment(course_id, assessment_id):
 
 @app.get("/schedule")
 def schedule_page():
-    planner = get_storage().load()
-    scheduler = Scheduler(planner)
-    blocks, warnings = scheduler.build()
-    # Study blocks and exams share one agenda, in time order.
-    agenda = sorted(blocks + scheduler.sittings(), key=lambda slot: (slot.date, slot.start))
-    return render_template("schedule.html", planner=planner, agenda=agenda,
-                           warnings=warnings, days=DAY_NAMES, today=clock.today())
+    planner = load_planner()
+    # The timetable runs 08:00-21:00, stretched if a class starts earlier or ends later.
+    first_hour = min([8] + [slot.start.hour for slot in planner.slots])
+    last_hour = max([21] + [slot.end.hour + (slot.end.minute > 0) for slot in planner.slots])
+    return render_template("schedule.html", planner=planner, days=DAY_NAMES,
+                           first_hour=first_hour, last_hour=last_hour)
 
 
 @app.post("/schedule/slots")

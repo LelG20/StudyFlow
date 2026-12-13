@@ -58,8 +58,9 @@ class WebAppTests(unittest.TestCase):
             "kind": "GradedAssignment", "title": "Essay", "date": due,
             "weight": "20", "estimated_hours": "4"})
         page = self.client.get("/schedule").get_data(as_text=True)
-        self.assertIn("BIT223 class", page)
-        self.assertIn("Study: Essay", page)
+        self.assertIn("BIT223 class", page)                # the timetable
+        page = self.client.get("/upcoming").get_data(as_text=True)
+        self.assertIn("Study: Essay", page)                # the study planned for it
 
     def test_dashboard_shows_reminders(self):
         course_url = self.add_course()
@@ -93,8 +94,33 @@ class WebAppTests(unittest.TestCase):
         self.assertIn("After you sit it", page)  # the exam: no mark yet
         self.assertIn("09:00–11:00 in LT2", page)
         self.assertEqual(page.count("Mark done"), 1)  # only the reading can be handed in
-        page = self.client.get("/schedule").get_data(as_text=True)
-        self.assertIn("Exam: Final", page)  # exams show in the study plan too
+        page = self.client.get("/upcoming").get_data(as_text=True)
+        self.assertIn("Study: Final", page)  # revision is planned before the exam
+        page = self.client.get("/calendar?month=" + later[:7]).get_data(as_text=True)
+        self.assertIn('<span class="t">09:00</span> Final', page)  # on the calendar, with its time
+
+    def test_tick_off_work_and_come_back(self):
+        course_url = self.add_course()
+        due = (clock.today() + timedelta(days=2)).isoformat()
+        self.client.post(course_url + "/assessments", data={
+            "kind": "GradedAssignment", "title": "Essay", "date": due,
+            "weight": "20", "estimated_hours": "2"})
+        page = self.client.get("/upcoming").get_data(as_text=True)
+        tick = re.search(r'action="([^"]+/complete)"', page).group(1)
+        # Back to the page it was ticked on, but never to another site.
+        response = self.client.post(tick, data={"next": "//example.com"})
+        self.assertEqual(response.headers["Location"], course_url)
+        response = self.client.post(tick, data={"next": "/upcoming"})
+        self.assertEqual(response.headers["Location"], "/upcoming")
+        page = self.client.get("/upcoming").get_data(as_text=True)
+        self.assertNotIn(tick, page)  # done: no checkbox any more
+
+    def test_calendar_months(self):
+        this_month = clock.today().strftime("%B %Y")
+        for month in ["", "?month=nonsense", "?month=1850-01"]:  # all fall back to this month
+            page = self.client.get("/calendar" + month).get_data(as_text=True)
+            self.assertIn(this_month, page)
+        self.assertIn("March 2027", self.client.get("/calendar?month=2027-03").get_data(as_text=True))
 
     def test_edit_assessment_and_correct_mark(self):
         course_url = self.add_course()

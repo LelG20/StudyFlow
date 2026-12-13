@@ -25,15 +25,23 @@ Students can forget or lose track of assignments for many reasons, including com
   - Sat on a set day, with a start time, end time and venue: physical CATs and exams. These are never "overdue"; they count as done once the day has passed.
 - **Weighted grades.** Marks can be entered out of any total (e.g. 18/20). A course's weights can't add up to more than 100%.
 - **Study schedule.** Earliest date first, inside 08:00–21:00, outside classes, commitments and exam times, at most 3 hours per piece of work per day, finished the day before it's due.
-- **Dashboard.** Overdue, due-soon and today's-study reminders, workload warnings, progress and grades.
+- **Planner pages.** Laid out like a paper planner: a sidebar with every course and its grade, and four views.
+  - *Today*: today's classes, exams and study sessions, the week ahead, course grades, and a to-do panel with overdue and due-soon reminders, workload warnings, the next exam and recent marks.
+  - *Upcoming*: the next 30 days, day by day. Tick work off as you hand it in.
+  - *Calendar*: a month view, coloured by course, with the hours of study planned each day.
+  - *Timetable*: the weekly classes and commitments, as a week grid.
 
 ## Screenshots
 
-| Dashboard | Course | Study schedule |
+| Today | Upcoming | Calendar |
 |---|---|---|
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Course page](docs/screenshots/course.png) | ![Study schedule](docs/screenshots/schedule.png) |
+| ![Today](docs/screenshots/dashboard.png) | ![Upcoming](docs/screenshots/upcoming.png) | ![Calendar](docs/screenshots/calendar.png) |
 
-More in `docs/screenshots/`: each add form (`add-*.png`), the edit form (`edit.png`) and a phone-sized dashboard.
+| Course | Timetable |
+|---|---|
+| ![Course page](docs/screenshots/course.png) | ![Timetable](docs/screenshots/schedule.png) |
+
+More in `docs/screenshots/`: each add form (`add-*.png`), the edit form (`edit.png`) and Today on a phone (`dashboard-mobile.png`).
 
 ## Run it locally
 
@@ -76,7 +84,8 @@ python -m unittest -v
 | `studyflow/errors.py` | Custom exceptions |
 | `app.py` | Flask routes (web pages) |
 | `seed_demo.py` | Loads the demo data |
-| `templates/` | HTML pages |
+| `templates/` | HTML pages (`base.html` is the planner frame: sidebar, page and to-do panel) |
+| `static/fonts/` | Instrument Sans and Instrument Serif (SIL Open Font License) |
 | `tests/` | `unittest` tests |
 | `docs/uml.mmd` | UML class diagram (Mermaid source); `uml.png`/`uml.svg` are the rendered diagram, `uml-overview.png` shows classes and relationships only |
 

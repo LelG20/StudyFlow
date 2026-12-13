@@ -1,0 +1,116 @@
+{# Pieces shared by the Today and Upcoming pages. Import "with context" so the
+   macros can see `request` (to come back to this page after ticking work off). #}
+
+{# The marker in front of an assessment: a checkbox you can tick for work you hand in,
+   or a red dot for an exam or physical CAT, which is sat rather than handed in. #}
+{% macro marker(course, a) %}
+{% if not a.has_deadline %}
+  <span class="marker dot-marker" aria-hidden="true"></span>
+{% elif a.is_done() %}
+  <span class="marker check-done" title="Done"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span class="sr-only">Done</span></span>
+{% else %}
+  <form class="marker check {{ 'overdue' if a.is_overdue() else 'soon' if a.is_due_soon() }}" method="post"
+        action="{{ url_for('complete_assessment', course_id=course.id, assessment_id=a.id) }}">
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <button title="Tick off as handed in" aria-label="Tick off {{ a.title }} as handed in"></button>
+  </form>
+{% endif %}
+{% endmacro %}
+
+{# A course's code as a tag in the course's colour, linking to the course. #}
+{% macro course_tag(course) %}
+<a class="tag" style="--c: {{ course_colour(course) }}" href="{{ url_for('course_page', course_id=course.id) }}">{{ course.code }}</a>
+{% endmacro %}
+
+{# The right-hand "To do" panel: what needs doing now, the next exam, and recent marks. #}
+{% macro todo(dashboard) %}
+{% set reminders = dashboard.reminders() %}
+{% set overdue = reminders|selectattr("level", "equalto", "overdue")|list %}
+{% set soon = reminders|selectattr("level", "equalto", "soon")|list %}
+{% set attention = overdue|length + soon|length + dashboard.warnings|length %}
+<div class="todo-head">
+  <h2>To do</h2>
+  <span class="muted small">{{ attention }} {{ "needs" if attention == 1 else "need" }} attention</span>
+</div>
+
+{% for group, items in [("Overdue", overdue), ("Due soon", soon)] if items %}
+<h3 class="group">{{ group }}</h3>
+<ul class="items">
+  {% for r in items %}
+  <li class="item">
+    {{ marker(r.course, r.assessment) }}
+    <div>
+      <a class="todo-text" href="{{ url_for('edit_assessment_page', course_id=r.course.id, assessment_id=r.assessment.id) }}">{{ r.message() }}</a>
+      <div class="meta">{{ course_tag(r.course) }}<span>{{ r.assessment.display_name }}</span>
+        {% if r.assessment.weight %}<span>{{ "%g"|format(r.assessment.weight) }}% of the grade</span>{% endif %}</div>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% endfor %}
+
+{% if dashboard.warnings %}
+<h3 class="group">Won't fit</h3>
+<ul class="items">
+  {% for message in dashboard.warnings %}
+  <li class="item warning"><span class="marker warn-marker" aria-hidden="true">!</span><span class="todo-text">{{ message }}</span></li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+{% if not attention %}
+<p class="empty">You're on top of everything.</p>
+{% endif %}
+
+{% set next_exam = dashboard.next_sitting() %}
+<h3 class="group">Next exam or CAT</h3>
+{% if next_exam %}
+{% set course, exam = next_exam %}
+<ul class="items">
+  <li class="item">
+    {{ marker(course, exam) }}
+    <div>
+      <a class="item-title" href="{{ url_for('edit_assessment_page', course_id=course.id, assessment_id=exam.id) }}">{{ exam.title }}</a>
+      <div class="meta">{{ course_tag(course) }}<span class="time">{{ exam.when()|capitalize }}</span>
+        {% if exam.details() %}<span>{{ exam.details() }}</span>{% endif %}</div>
+    </div>
+  </li>
+</ul>
+{% else %}
+<p class="muted small">None coming up. Exams and physical CATs show here.</p>
+{% endif %}
+
+{% set marks = dashboard.recent_marks() %}
+<h3 class="group">Recent marks</h3>
+{% if marks %}
+<ul class="marks">
+  {% for course, a in marks %}
+  <li>
+    <span class="score">{{ "%.0f"|format(a.score) }}<small>%</small></span>
+    <div>
+      <a class="item-title" href="{{ url_for('course_page', course_id=course.id) }}">{{ a.title }}</a>
+      <div class="meta">{{ course_tag(course) }}<span>earned {{ "%.1f"|format(a.score * a.weight / 100) }} of {{ "%g"|format(a.weight) }} points</span></div>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="muted small">No marks yet. Add one from a course page.</p>
+{% endif %}
+{% endmacro %}
+
+{# Styles for the pieces above #}
+{% macro styles() %}
+    .todo-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .5rem; }
+    .todo-head h2 { font: 400 2rem/1 var(--serif); }
+    .group { font-size: .82rem; font-weight: 600; color: var(--muted); margin: 1.5rem 0 .5rem; }
+    .todo-text { color: var(--ink); text-decoration: none; }
+    a.todo-text:hover { text-decoration: underline; }
+    .item.warning { background: var(--amber-soft); }
+    .warn-marker { width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--amber-ring); color: #fff; font-weight: 700; font-size: .8rem; display: grid; place-items: center; }
+    .marks { list-style: none; margin: 0; padding: 0; }
+    .marks li { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); gap: .5rem; align-items: center; padding: .55rem 0; border-bottom: 1px solid var(--rule); }
+    .marks li:last-child { border-bottom: 0; }
+    .score { font: 400 1.9rem/1 var(--serif); font-variant-numeric: tabular-nums; }
+    .score small { font-size: .55em; color: var(--muted); }
+{% endmacro %}

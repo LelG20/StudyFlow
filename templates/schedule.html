@@ -1,86 +1,54 @@
 {% extends "base.html" %}
-{% block title %}Study schedule · StudyFlow{% endblock %}
+{% block title %}Timetable · StudyFlow{% endblock %}
 {% block styles %}
-    .agenda { display: flex; flex-direction: column; gap: 1rem; }
-    .day-card h3 { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .75rem; }
-    .day-card h3 .muted { font-weight: 500; font-size: .85rem; }
-    .block { display: grid; grid-template-columns: 7.5rem 1fr auto; gap: 1rem; align-items: center; padding: .7rem .9rem; border-radius: 10px; background: var(--blue-soft); }
-    .block + .block { margin-top: .5rem; }
-    .block.SittingSlot { background: var(--amber-soft); color: var(--amber); border: 1px solid #f3d9a6; }
-    .block time { font-weight: 600; font-variant-numeric: tabular-nums; }
-    .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: .5rem; }
-    .week-day { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: .6rem; min-height: 8rem; }
-    .week-day h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: .5rem; }
-    .slot { position: relative; border-radius: 8px; padding: .4rem 1.5rem .4rem .5rem; font-size: .8rem; margin-bottom: .4rem; }
-    .slot.ClassSession { background: var(--primary-soft); color: var(--primary); }
-    .slot.Commitment { background: #eceef4; color: var(--text); }
-    .slot strong { display: block; font-size: .82rem; }
-    .slot form { position: absolute; top: .15rem; right: .15rem; }
-    .slot .btn-icon { width: 1.4rem; height: 1.4rem; font-size: .9rem; }
-    @media (max-width: 860px) { .week { grid-template-columns: repeat(2, 1fr); } .block { grid-template-columns: 1fr; gap: .25rem; } }
+    /* A week grid: one column per day, one row (3rem tall) per hour */
+    .tt-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 16px; }
+    .tt { min-width: 680px; display: grid; grid-template-columns: 3.6rem repeat(7, minmax(0, 1fr)); }
+    .tt-head { padding: .6rem .5rem; font-size: .82rem; font-weight: 600; color: var(--muted); background: var(--wash); border-bottom: 1px solid var(--rule); }
+    .tt-head.is-today { color: var(--today); }
+    .tt-gutter, .tt-day { position: relative; height: calc(var(--hours) * 3rem); }
+    .tt-day { border-left: 1px solid var(--rule); background: repeating-linear-gradient(to bottom, var(--rule) 0 1px, transparent 1px 3rem); }
+    .tt-day.weekend { background-color: #fafbfc; }
+    .tt-gutter span { position: absolute; right: .45rem; transform: translateY(-.55em); font-size: .74rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .tt-gutter span:first-child { transform: none; }
+    .tt-slot { position: absolute; left: 3px; right: 3px; overflow: hidden; border-radius: 7px; padding: .25rem 1.4rem .25rem .45rem; font-size: .76rem; line-height: 1.25; }
+    .tt-slot.ClassSession { background: #dfe5fa; color: #1f327f; border-left: 3px solid var(--pen); }
+    .tt-slot.Commitment { background: #eceef3; color: var(--ink); border-left: 3px solid #9aa2b6; }
+    .tt-slot strong { display: block; font-size: .8rem; }
+    .tt-slot form { position: absolute; top: .1rem; right: .1rem; }
+    .tt-slot .btn-icon { width: 1.3rem; height: 1.3rem; padding: 0; font-size: .95rem; color: inherit; }
+    .key { display: flex; gap: 1.25rem; margin-top: .9rem; font-size: .84rem; color: var(--muted); }
+    .key i { display: inline-block; width: .7rem; height: .7rem; border-radius: 3px; margin-right: .4rem; vertical-align: -1px; }
 {% endblock %}
+
 {% block content %}
 <div class="page-header">
   <div>
-    <p class="eyebrow">Planned for you</p>
-    <h1>Study schedule</h1>
-    <p class="subtitle">Built from your unfinished work, earliest deadline first, in the free time
-    around your timetable. Each piece of work gets at most one session a day and is planned
-    to finish the day before it's due.</p>
+    <h1>Timetable</h1>
+    <p class="subtitle">Your classes and other regular commitments, every week.
+      StudyFlow never plans study over these.</p>
   </div>
 </div>
 
-{% if warnings %}
-<ul class="reminders">
-  {% for message in warnings %}
-  <li class="reminder warning"><span>{{ message }}</span><span class="tag">Won't fit</span></li>
-  {% endfor %}
-</ul>
-{% endif %}
+{% set hours = last_hour - first_hour %}
+<div class="tt-wrap">
+  <div class="tt" style="--hours: {{ hours }}">
+    <div class="tt-head"><span class="sr-only">Time</span></div>
+    {% for name in days %}
+    <div class="tt-head {{ 'is-today' if loop.index0 == today.weekday() }}">{{ name[:3] }}</div>
+    {% endfor %}
 
-<section>
-  <h2 class="section-title">Study plan</h2>
-  {% if agenda %}
-  <div class="agenda">
-    {% for day, day_blocks in agenda|groupby("date") %}
-    {% set offset = (day - today).days %}
-    <div class="card day-card">
-      <h3>
-        <span>{% if offset == 0 %}Today{% elif offset == 1 %}Tomorrow{% else %}{{ day.strftime("%A") }}{% endif %}</span>
-        {% set study_hours = day_blocks|selectattr("kind", "equalto", "StudyBlock")|sum(attribute="duration_hours") %}
-        <span class="muted">{{ day.strftime("%a %d %b") }}{% if study_hours %} · {{ study_hours|hours }} of study{% endif %}</span>
-      </h3>
-      {% for block in day_blocks %}
-      <div class="block {{ block.kind }}">
-        <time>{{ block.start.strftime("%H:%M") }}–{{ block.end.strftime("%H:%M") }}</time>
-        {% if block.kind == "SittingSlot" %}
-        <span><strong>{{ block.label() }}</strong></span>
-        <span class="small">{{ block.assessment.venue }}</span>
-        {% else %}
-        <span><strong>{{ block.label() }}</strong> <span class="kind">{{ block.assessment.display_name }}</span></span>
-        <span class="muted small">{{ "due" if block.assessment.has_deadline else "sitting on" }} {{ block.assessment.date.strftime("%a %d %b") }}</span>
-        {% endif %}
-      </div>
+    <div class="tt-gutter" aria-hidden="true">
+      {% for hour in range(first_hour, last_hour) %}
+      <span style="top: {{ (hour - first_hour) * 3 }}rem">{{ "%02d:00"|format(hour) }}</span>
       {% endfor %}
     </div>
-    {% endfor %}
-  </div>
-  {% elif not warnings %}
-  <p class="empty">Nothing to plan: add unfinished assessments to your courses.</p>
-  {% endif %}
-</section>
-
-<section>
-  <h2 class="section-title">Weekly timetable</h2>
-  <p class="muted small">Classes and other regular commitments. Study is never planned over these.</p>
-  {% if planner.slots %}
-  <div class="week">
     {% for name in days %}
-    <div class="week-day">
-      <h3>{{ name[:3] }}</h3>
-      {% set day_index = loop.index0 %}
+    {% set day_index = loop.index0 %}
+    <div class="tt-day {{ 'weekend' if day_index > 4 }}" aria-label="{{ name }}">
       {% for slot in planner.slots if slot.day == day_index %}
-      <div class="slot {{ slot.kind }}">
+      {% set top = (slot.start.hour * 60 + slot.start.minute - first_hour * 60) / 60 %}
+      <div class="tt-slot {{ slot.kind }}" style="top: {{ top * 3 }}rem; height: {{ slot.duration_hours * 3 }}rem">
         <strong>{{ slot.label() }}</strong>
         {{ slot.start.strftime("%H:%M") }}–{{ slot.end.strftime("%H:%M") }}
         <form method="post" action="{{ url_for('delete_slot', slot_id=slot.id) }}"
@@ -92,14 +60,18 @@
     </div>
     {% endfor %}
   </div>
-  {% else %}
-  <p class="empty">No classes or commitments yet.</p>
-  {% endif %}
-</section>
+</div>
+<div class="key">
+  <span><i style="background: var(--pen)"></i>Class</span>
+  <span><i style="background: #9aa2b6"></i>Other commitment</span>
+</div>
+{% if not planner.slots %}
+<p class="empty" style="margin-top: 1rem">No classes or commitments yet. Add them below.</p>
+{% endif %}
 
 <section>
-  <h2 class="section-title">Add to timetable</h2>
-  <form class="card form-grid" method="post" action="{{ url_for('add_slot') }}">
+  <div class="section-head"><h2>Add to timetable</h2></div>
+  <form class="panel form-grid" method="post" action="{{ url_for('add_slot') }}">
     <label>Type
       <select name="kind">
         <option value="ClassSession">Class</option>

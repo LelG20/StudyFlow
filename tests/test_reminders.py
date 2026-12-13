@@ -103,6 +103,27 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(dashboard.next_sitting(), (self.course, final))
         self.assertEqual(self.course.upcoming(MONDAY), [final, essay])
 
+    def test_agenda_and_month(self):
+        final = Exam("Final", "2026-12-14", 30, 0, start="14:00", end="16:00")
+        essay = GradedAssignment("Essay", "2026-12-16", 20, 2)
+        past = GradedAssignment("Lab", "2026-12-01", 10, 1)
+        self.course.add_assessments(final, essay, past)
+        dashboard = Dashboard(self.planner, now=MONDAY_7AM)
+
+        # Monday: the essay's study session in the morning (the longest free gap),
+        # then the exam at 14:00. Wednesday: the essay is due.
+        # Empty days and past work are left out.
+        agenda = dashboard.agenda()
+        self.assertEqual([day for day, _ in agenda], [MONDAY, date(2026, 12, 16)])
+        self.assertEqual([item.kind for _, item in agenda[0][1]], ["StudyBlock", "Exam"])
+        self.assertEqual([item for _, item in agenda[1][1]], [essay])
+
+        weeks = dashboard.month(2026, 12)
+        self.assertEqual(len(weeks), 5)                      # 30 Nov to 3 Jan, Monday first
+        self.assertEqual(weeks[0][0][0], date(2026, 11, 30))
+        day, work, study_hours = weeks[2][0]                 # Monday 14 December
+        self.assertEqual((day, [a for _, a in work], study_hours), (MONDAY, [final], 2))
+
     def test_planner_totals(self):
         done = GradedAssignment("Done", "2026-12-20", 20, 4)
         done.mark_completed()

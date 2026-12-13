@@ -1,7 +1,8 @@
 """Reminders shown on the dashboard, worked out fresh on every page load."""
 
+import calendar
 from abc import ABC, abstractmethod
-from datetime import timedelta
+from datetime import time, timedelta
 
 from . import clock
 from .schedule import Scheduler
@@ -151,6 +152,38 @@ class Dashboard:
         pairs = [(c, a) for c, a in self._work()
                  if not a.is_done(self._today) and a.date >= self._today]
         return pairs[:limit]
+
+    def agenda(self, days=30):
+        """The next `days` days, leaving out empty ones: [(date, [(course, item)])].
+
+        An item is an Assessment (work due, or an exam or physical CAT being sat)
+        or a StudyBlock. Work due comes first on each day, as it has no time;
+        exams and study follow in time order.
+        """
+        work = self._work()
+        course_of = {a.id: course for course, a in work}
+        result = []
+        for offset in range(days):
+            day = self._today + timedelta(days=offset)
+            due = [(c, a) for c, a in work if a.date == day and a.has_deadline]
+            timed = [(c, a) for c, a in work if a.date == day and not a.has_deadline]
+            timed += [(course_of[b.assessment.id], b) for b in self._blocks if b.date == day]
+            # An exam saved without times (older data) has start None: put it first.
+            timed.sort(key=lambda pair: pair[1].start or time.min)
+            if due or timed:
+                result.append((day, due + timed))
+        return result
+
+    def month(self, year, month):
+        """One month as calendar weeks, Monday first: [[(date, [(course, a)], study hours)]].
+        The first and last weeks are filled with days from the months either side."""
+        work = self._work()
+        weeks = []
+        for week in calendar.Calendar().monthdatescalendar(year, month):
+            weeks.append([(day, [(c, a) for c, a in work if a.date == day],
+                           sum(b.duration_hours for b in self._blocks if b.date == day))
+                          for day in week])
+        return weeks
 
     def recent_marks(self, limit=5):
         """Marked work, most recent first, as (course, assessment)."""
