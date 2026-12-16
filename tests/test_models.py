@@ -220,6 +220,23 @@ class CourseTests(unittest.TestCase):
         self.assertEqual((updated.id, updated.score, updated.date), (essay.id, 70, essay.date))
         self.assertIs(self.course.get_assessment(essay.id), updated)
 
+    def test_update_can_change_the_kind(self):
+        exam = Exam("Final", "2026-12-20", 40, 12, start="09:00", end="12:00", venue="Main Hall")
+        exam.record_score(64)
+        self.course.add_assessments(exam)
+        online = self.course.update_assessment(
+            exam.id, kind="OnlineProctoredExam", title="Final", date="2026-12-20", weight=40,
+            estimated_hours=12, start="09:00", end="12:00", platform="Moodle")
+        self.assertIsInstance(online, OnlineProctoredExam)
+        self.assertEqual((online.id, online.score), (exam.id, 64))  # same assessment, same mark
+        self.assertEqual(online.details(), "09:00–12:00 online via Moodle")  # the venue is gone
+        # A reading carries no mark, so the mark is dropped rather than refused.
+        reading = self.course.update_assessment(online.id, kind="ReadingAssignment", title="Notes",
+                                                date="2026-12-20", weight=0, estimated_hours=2)
+        self.assertIsInstance(reading, ReadingAssignment)
+        self.assertIsNone(reading.score)
+        self.assertEqual(len(self.course), 1)
+
     def test_bad_update_changes_nothing(self):
         exam = Exam("Final", "2026-12-20", 60, 20, start="09:00", end="11:00")
         essay = GradedAssignment("Essay", "2026-12-18", 30, 5)

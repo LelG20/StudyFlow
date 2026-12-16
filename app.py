@@ -180,10 +180,13 @@ def edit_assessment_page(course_id, assessment_id):
 @app.post("/courses/<course_id>/assessments/<assessment_id>/edit")
 def edit_assessment(course_id, assessment_id):
     form = request.form
+    kind = ASSESSMENT_KINDS.get(form["kind"])  # the form's tabs can change the kind
+    if kind is None:
+        abort(400)
     with get_storage() as planner:
         course = planner.get_course(course_id)
-        kind = type(course.get_assessment(assessment_id))
-        assessment = course.update_assessment(assessment_id, **assessment_fields(form, kind))
+        assessment = course.update_assessment(assessment_id, kind=kind.__name__,
+                                              **assessment_fields(form, kind))
         if form.get("score"):  # left blank: keep the mark as it is
             assessment.record_score(form["score"], form.get("out_of") or 100)
     return redirect(url_for("course_page", course_id=course_id))

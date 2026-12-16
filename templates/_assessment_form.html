@@ -1,4 +1,4 @@
-{# Shared by the add form (course.html) and the edit form (edit_assessment.html).
+{# Shared by the add forms (course.html) and the edit page (edit_assessment.html).
    One entry per kind of assessment: its wording and colour theme.
    Exams and physical CATs work the same way, so their forms match.
    The four exam forms share the exam colour, so the tab doesn't change colour as you switch. #}
@@ -65,4 +65,87 @@
 <label>Weight (%) <input class="short" type="number" name="weight" min="0" max="100" step="any" value="{{ '%g'|format(a.weight) if a }}" required></label>
 {% endif %}
 <label>{{ f.hours }} <input class="short" type="number" name="estimated_hours" min="0" step="any" value="{{ '%g'|format(a.estimated_hours) if a }}" required></label>
+{% endmacro %}
+
+
+{# The CSS for switcher() below: put {{ switcher_styles() }} in the page's styles. #}
+{% macro switcher_styles() %}
+    /* Forms switch without reloading: one hidden radio button per kind, and CSS
+       shows the form (and marks the tab) of whichever radio is checked. */
+    .tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--rule); margin-bottom: 1rem; }
+    .tabs label { padding: .55rem 1rem; color: var(--muted); font-weight: 600; cursor: pointer;
+                  border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .2s, border-color .2s; }
+    .tabs label:hover { color: var(--ink); }
+    .segmented { display: inline-flex; background: var(--wash); border: 1px solid var(--rule); border-radius: 10px; padding: 3px; margin-bottom: .9rem; }
+    .segmented label { padding: .35rem .9rem; border-radius: 7px; color: var(--muted); font-weight: 600; font-size: .9rem; cursor: pointer; transition: color .2s; }
+    .segmented label:hover { color: var(--ink); }
+    .segmented label.on { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); animation: pill-in .25s ease-out; }
+    .adder-radio { position: absolute; opacity: 0; pointer-events: none; }
+    .adder-form { display: none; }
+    {% for name, _, kinds in tab_groups %}{% for kind in kinds %}
+    #kind-{{ kind }}:checked ~ .adder-forms [data-kind="{{ kind }}"] { display: block; animation: form-in .25s ease-out; }
+    #kind-{{ kind }}:checked ~ .tabs [data-tab="{{ name }}"] { color: var(--ink); border-bottom-color: var(--pen); }
+    #kind-{{ kind }}:focus-visible ~ .tabs [data-tab="{{ name }}"],
+    #kind-{{ kind }}:focus-visible ~ .adder-forms [data-kind="{{ kind }}"] .segmented .on { outline: 2px solid var(--pen); outline-offset: 2px; }
+    {% endfor %}{% endfor %}
+    @keyframes form-in { from { opacity: 0; transform: translateY(6px); } }
+    @keyframes pill-in { from { background: transparent; box-shadow: none; } }
+    @media (prefers-reduced-motion: reduce) {
+      .adder-form, .segmented label.on { animation: none !important; }
+      .tabs label, .segmented label { transition: none; }
+    }
+{% endmacro %}
+
+{# Every kind's form, with Assignment / CAT / Exam tabs and pills to switch between
+   them without a reload. `current` is the kind shown first; each form posts to `action`.
+   To add an assessment, leave out `a`. To edit one, pass it as `a`: every form starts
+   filled in with its details, so picking another tab or pill changes its kind. #}
+{% macro switcher(current, action, a=none, cancel=none) %}
+{% for name, _, kinds in tab_groups %}{% for kind in kinds %}
+<input class="adder-radio" type="radio" name="kind-switch" id="kind-{{ kind }}" {% if kind == current %}checked{% endif %}
+       aria-label="{{ 'Make it a' if a else 'Add' }} {{ dict(forms[kind].choices)[kind] ~ ' ' if forms[kind].choices }}{{ name }}">
+{% endfor %}{% endfor %}
+<nav class="tabs" aria-hidden="true">
+  {% for name, first, kinds in tab_groups %}
+  <label for="kind-{{ first }}" data-tab="{{ name }}">{{ name }}</label>
+  {% endfor %}
+</nav>
+<div class="adder-forms">
+  {% for _, _, kinds in tab_groups %}{% for kind in kinds %}
+  {% set f = forms[kind] %}
+  <form class="panel add-form adder-form {{ f.theme }}" data-kind="{{ kind }}" method="post" action="{{ action }}">
+    {% if f.choices %}
+    <div class="segmented" aria-hidden="true">
+      {% for choice, label in f.choices %}
+      <label for="kind-{{ choice }}" {% if choice == kind %}class="on"{% endif %}>{{ label }}</label>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <p class="form-intro">{{ f.intro }}</p>
+    <input type="hidden" name="kind" value="{{ kind }}">
+    <div class="form-grid">
+      {{ fields(kind, a) }}
+      {% if not a %}<button class="btn-primary">Add {{ f.button }}</button>{% endif %}
+    </div>
+    {% if a %}
+    {% if f.weighted and a.weight and (a.has_deadline or a.is_done()) %}
+    <div class="mark-row">
+      <p class="form-intro">
+        {% if a.is_graded %}Current mark: <strong>{{ "%.1f%%"|format(a.score) }}</strong>. Enter a new one to correct it, or leave it blank.
+        {% else %}Not marked yet. Add the mark here if you have it.{% endif %}
+      </p>
+      <div class="form-grid">
+        <label>Mark <input class="short" name="score" placeholder="e.g. 18"></label>
+        <label>Out of <input class="short" name="out_of" placeholder="100"></label>
+      </div>
+    </div>
+    {% endif %}
+    <div class="actions-row">
+      <button class="btn-primary">Save changes</button>
+      <a class="btn btn-secondary" href="{{ cancel }}">Cancel</a>
+    </div>
+    {% endif %}
+  </form>
+  {% endfor %}{% endfor %}
+</div>
 {% endmacro %}

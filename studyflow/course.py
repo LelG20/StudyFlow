@@ -53,17 +53,26 @@ class Course:
         self._check_total(self.total_weight() + sum(a.weight for a in assessments))
         self._assessments.extend(assessments)
 
-    def update_assessment(self, assessment_id, **changes):
+    def update_assessment(self, assessment_id, kind=None, **changes):
         """Change some of an assessment's details, e.g. update_assessment(id, weight=30).
 
         All or nothing: a new object is built from the old one's saved data plus the
         changes, so its constructor checks every field before anything is replaced.
-        Kind, id, mark and "done" stay the same. Returns the updated assessment.
+        Its id, mark and "done" stay the same. Pass a kind name, e.g. kind="Exam", to
+        make it another kind: `changes` must then give every field that kind needs,
+        as the edit form does. Returns the updated assessment.
         """
         old = self.get_assessment(assessment_id)
         data = old.to_dict()
+        changing_kind = kind is not None and kind != old.kind
+        if changing_kind:
+            # The old kind's own fields (a venue, a panel...) may not fit the new
+            # kind, so keep only what every kind has. The mark is added back below.
+            data = {"kind": kind, "id": old.id, "completed": data["completed"]}
         data.update(changes)
         new = Assessment.from_dict(data)
+        if changing_kind and old.is_graded and new.weight:  # a reading carries no mark
+            new.record_score(old.score)
         self._check_total(self.total_weight() - old.weight + new.weight)
         # index() finds `old` by identity, because Assessment has no __eq__.
         self._assessments[self._assessments.index(old)] = new

@@ -112,7 +112,7 @@ property (+name); properties are left out for readability."
         -_assessments: list~Assessment~
         +#95;#95;init#95;#95;(code, name, course_id=None)
         +add_assessments(*assessments)
-        +update_assessment(assessment_id, **changes) Assessment
+        +update_assessment(assessment_id, kind=None, **changes) Assessment
         +get_assessment(assessment_id) Assessment
         +remove_assessment(assessment_id)
         +upcoming(today=None) list~Assessment~

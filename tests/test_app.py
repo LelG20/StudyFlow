@@ -90,7 +90,7 @@ class WebAppTests(unittest.TestCase):
         self.assertIn("Read by", forms["ReadingAssignment"])
         self.assertNotIn('name="weight"', forms["ReadingAssignment"])  # reading carries no weight
         self.assertIn("Sitting on", forms["PhysicalCAT"])
-        self.assertIn('id="add-PhysicalCAT" checked', page)  # ?add= picks the form shown first
+        self.assertIn('id="kind-PhysicalCAT" checked', page)  # ?add= picks the form shown first
 
     def test_each_exam_kind_saves_its_own_details(self):
         course_url = self.add_course()
@@ -166,7 +166,7 @@ class WebAppTests(unittest.TestCase):
         form = self.client.get(edit_url).get_data(as_text=True)
         self.assertIn('value="LT2"', form)  # the form starts filled in
         self.client.post(edit_url, data={
-            "title": "Midterm exam", "date": "2026-12-01", "start": "09:00", "end": "11:30",
+            "kind": "Exam", "title": "Midterm exam", "date": "2026-12-01", "start": "09:00", "end": "11:30",
             "venue": "Main Hall", "weight": "35", "estimated_hours": "10",
             "score": "45", "out_of": "50"})
         page = self.client.get(course_url).get_data(as_text=True)
@@ -189,6 +189,25 @@ class WebAppTests(unittest.TestCase):
         page = self.client.get(course_url).get_data(as_text=True)
         self.assertIn("BIT224", page)
         self.assertNotIn("BIT999", page)
+
+    def test_edit_can_change_the_kind(self):
+        course_url = self.add_course()
+        self.client.post(course_url + "/assessments", data={
+            "kind": "Exam", "title": "Final", "date": "2027-01-20", "start": "09:00",
+            "end": "11:00", "venue": "LT2", "weight": "40", "estimated_hours": "10"})
+        page = self.client.get(course_url).get_data(as_text=True)
+        edit_url = re.search(r'href="([^"]+/edit)"', page).group(1)
+        form = self.client.get(edit_url).get_data(as_text=True)
+        self.assertIn('id="kind-Exam" checked', form)  # opens on its own kind
+        self.assertEqual(form.count('value="Final"'), 8)  # every kind's form starts filled in
+        self.client.post(edit_url, data={
+            "kind": "OnlineProctoredExam", "title": "Final", "date": "2027-01-20",
+            "start": "09:00", "end": "11:00", "platform": "Moodle", "weight": "40",
+            "estimated_hours": "10"})
+        page = self.client.get(course_url).get_data(as_text=True)
+        self.assertIn("Online proctored exam", page)
+        self.assertIn("09:00–11:00 online via Moodle", page)
+        self.assertEqual(self.client.post(edit_url, data={"kind": "Nonsense"}).status_code, 400)
 
     def test_unknown_course_is_404(self):
         self.assertEqual(self.client.get("/courses/nope").status_code, 404)

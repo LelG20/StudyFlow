@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% from "_assessment_form.html" import forms, fields %}
+{% from "_assessment_form.html" import switcher, switcher_styles %}
 {% block title %}Edit {{ a.title }} · StudyFlow{% endblock %}
 {% block styles %}
     .edit-form { max-width: 820px; }
     .mark-row { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); }
     .kind-line { margin: 0 0 .6rem; display: flex; gap: .4rem; }
     .actions-row { display: flex; gap: .6rem; margin-top: 1.5rem; }
+    {{ switcher_styles() }}
 {% endblock %}
 {% block content %}
-{% set f = forms[a.kind] %}
 <a class="back" href="{{ url_for('course_page', course_id=course.id) }}">← {{ course.code }} {{ course.name }}</a>
 <div class="page-header">
   <div>
@@ -17,29 +17,9 @@
   </div>
 </div>
 
-<form class="panel add-form edit-form {{ f.theme }}" method="post"
-      action="{{ url_for('edit_assessment', course_id=course.id, assessment_id=a.id) }}">
-  <p class="form-intro">{{ f.intro }}</p>
-  <div class="form-grid">
-    {{ fields(a.kind, a) }}
-  </div>
-
-  {% if a.weight and (a.has_deadline or a.is_done()) %}
-  <div class="mark-row">
-    <p class="form-intro">
-      {% if a.is_graded %}Current mark: <strong>{{ "%.1f%%"|format(a.score) }}</strong>. Enter a new one to correct it, or leave it blank.
-      {% else %}Not marked yet. Add the mark here if you have it.{% endif %}
-    </p>
-    <div class="form-grid">
-      <label>Mark <input class="short" name="score" placeholder="e.g. 18"></label>
-      <label>Out of <input class="short" name="out_of" placeholder="100"></label>
-    </div>
-  </div>
-  {% endif %}
-
-  <div class="actions-row">
-    <button class="btn-primary">Save changes</button>
-    <a class="btn btn-secondary" href="{{ url_for('course_page', course_id=course.id) }}">Cancel</a>
-  </div>
-</form>
+<p class="muted small">Pick another tab or option to change what kind of assessment it is.</p>
+<div class="edit-form">
+  {{ switcher(a.kind, url_for('edit_assessment', course_id=course.id, assessment_id=a.id), a,
+              url_for('course_page', course_id=course.id)) }}
+</div>
 {% endblock %}
