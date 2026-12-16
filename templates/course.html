@@ -2,6 +2,7 @@
 {% block title %}{{ course.code }} · StudyFlow{% endblock %}
 {% block styles %}
     .course-title { display: flex; flex-direction: column; gap: .5rem; }
+    .course-title .btn-small { margin-left: .5rem; }
     .grade-box { text-align: right; }
     .grade-box strong { display: block; font: 400 3.2rem/1 var(--serif); }
     .weights { margin-top: 0; }
@@ -46,7 +47,8 @@
 <a class="back" href="{{ url_for('index') }}">← Today</a>
 <div class="page-header">
   <div class="course-title">
-    <span><span class="tag" style="--c: {{ course_colour(course) }}">{{ course.code }}</span></span>
+    <span><span class="tag" style="--c: {{ course_colour(course) }}">{{ course.code }}</span>
+      <a class="btn btn-secondary btn-small" href="#course-details">Edit course</a></span>
     <h1>{{ course.name }}</h1>
   </div>
   <div class="grade-box">
@@ -167,6 +169,17 @@
     </form>
     {% endfor %}{% endfor %}
   </div>
+</section>
+
+<section id="course-details">
+  <div class="section-head"><h2>Course details</h2></div>
+  <form class="panel" method="post" action="{{ url_for('edit_course', course_id=course.id) }}">
+    <div class="form-grid">
+      <label>Code <input class="short" name="code" value="{{ course.code }}" required></label>
+      <label class="grow">Name <input name="name" value="{{ course.name }}" required></label>
+      <button class="btn-primary">Save changes</button>
+    </div>
+  </form>
 </section>
 
 <div class="panel danger-zone">

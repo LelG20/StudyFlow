@@ -24,6 +24,7 @@ Students can forget or lose track of assignments for many reasons, including com
   - Handed in by a due date: graded assignments, reading assignments (no weight, never marked), online CATs and dissertations (with a supervisor and word count).
   - Sat on a set day, with a start time, end time and venue: physical CATs, written exams, online proctored exams (with the platform you sit them on, in place of a venue) and project presentations (with the panel you present to). These are never "overdue"; they count as done once the day has passed.
   - On the page they are grouped as Assignment, CAT and Exam. The Exam tab offers all four kinds of final exam, each with its own form; switching between them doesn't reload the page.
+  - A course's code and name can be changed on its page, and every assessment has an edit page (its details, and a mark to correct). Bad input changes nothing and shows a message.
 - **Weighted grades.** Marks can be entered out of any total (e.g. 18/20). A course's weights can't add up to more than 100%.
 - **Study schedule.** Earliest date first, inside 08:00–21:00, outside classes, commitments and exam times, at most 3 hours per piece of work per day, finished the day before it's due.
 - **Planner pages.** Laid out like a paper planner: a sidebar with every course and its grade, and four views.

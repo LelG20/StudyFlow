@@ -130,6 +130,17 @@ def add_course():
     return redirect(url_for("course_page", course_id=course.id))
 
 
+@app.post("/courses/<course_id>/edit")
+def edit_course(course_id):
+    with get_storage() as planner:
+        course = planner.get_course(course_id)
+        # The setters check both values. If either is bad, the error stops the
+        # with-block before it saves, so nothing changes.
+        course.code = request.form["code"]
+        course.name = request.form["name"]
+    return redirect(url_for("course_page", course_id=course_id))
+
+
 @app.post("/courses/<course_id>/delete")
 def delete_course(course_id):
     with get_storage() as planner:

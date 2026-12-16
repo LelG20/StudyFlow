@@ -175,6 +175,21 @@ class WebAppTests(unittest.TestCase):
         self.assertIn("35%", page)
         self.assertIn("90.0%", page)
 
+    def test_edit_course(self):
+        course_url = self.add_course()
+        self.assertIn('value="OOP I"', self.client.get(course_url).get_data(as_text=True))
+        self.client.post(course_url + "/edit", data={"code": "bit224", "name": "OOP II"})
+        page = self.client.get(course_url).get_data(as_text=True)
+        self.assertIn("BIT224", page)  # codes are saved in capitals
+        self.assertIn("OOP II", page)
+        # A blank name is refused, and the code isn't changed either.
+        page = self.client.post(course_url + "/edit", data={"code": "BIT999", "name": " "},
+                                headers={"Referer": course_url}, follow_redirects=True)
+        self.assertIn("Course name", page.get_data(as_text=True))
+        page = self.client.get(course_url).get_data(as_text=True)
+        self.assertIn("BIT224", page)
+        self.assertNotIn("BIT999", page)
+
     def test_unknown_course_is_404(self):
         self.assertEqual(self.client.get("/courses/nope").status_code, 404)
 
